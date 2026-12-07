@@ -126,6 +126,7 @@ nav:
           - 极限: "note/math/calculus/overview/微积分的本质-极限.md"
           - 微积分: "note/math/calculus/overview/微积分的本质-微积分.md"
           - 泰勒级数: "note/math/calculus/overview/微积分的本质-泰勒级数.md"
+
       - 线性代数:
         - 速通:
           - 行列式: "note/math/linear/行列式.md"
