@@ -90,6 +90,9 @@ The project includes an agent rule (`.agents/rules/learning-agent.md`, auto-load
 - When expanding a concept, follow the “Where does it come from? – What is it? – Where does it go?” framework.
 - Assess user understanding on a 1–10 depth scale (surface knowledge to cutting‑edge research).
 - Do not modify files unless the user explicitly asks for improvements.
+- When creating or improving notes from reports, project documents, drafts, or other existing materials, treat the supplied materials as evidence and do not invent unsupported details.
+- Keep notes concise and generalizable. Separate concepts and principles from reproduction steps tied to a specific OS, toolchain, or project setup; state assumptions and use replaceable values for local paths and identifiers.
+- Match nearby notes' writing and attachment conventions. Include only screenshots or other assets that clarify important steps or results, remove machine-specific details, and verify links and assets with `just verify`.
 
 ## CI/CD
 
