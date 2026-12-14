@@ -387,6 +387,7 @@ nav:
       - 正则表达式: "note/misc/正则表达式.md"
       - 开源协议: "note/misc/开源协议.md"
       - Box Drawing: "note/misc/box-drawing.md"
+      - Android应用结构与ADB调试: "note/misc/Android应用结构与ADB调试.md"
 
   - Blog:
     - blog/index.md

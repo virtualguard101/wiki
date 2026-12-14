@@ -21,3 +21,4 @@ office/
 *.notion*.log
 .env
 .notion_token
+**/draft/
