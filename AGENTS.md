@@ -21,9 +21,9 @@ All development tasks are run through `just`. The most frequently used commands 
 |-----------------------|-----------------------------------------------------------------------------|
 | `just serve` (or `s`) | Start the local MkDocs development server at http://127.0.0.1:8000         |
 | `just deploy` (or `d`)| Deploy the site to GitHub Pages (runs `scripts/deploy.py`)                 |
-| `just sync` (or `sc`) | Merge changes from the `obsidian` branch into `main` and deploy            |
+| `just sync` (or `sc`) | Reconcile `obsidian`/`main` with origin, push both, and deploy (`scripts/sync.py`) |
 | `just obsidian` (or `ob`)| Switch to the `obsidian` branch for editing notes                         |
-| `just update` (or `u`) | Update the `obsidian` branch and run `scripts/update.py`                  |
+| `just update` (or `u`) | Commit local changes on `obsidian`, rebase on origin, and push (`scripts/update.py`) |
 | `just usync`          | Run `update`, `sync`, and switch back to `obsidian`                       |
 | `just newblog title="..."` | Create a new blog post from a template                                 |
 | `just jupyter` (or `jp`)| Launch Jupyter Lab for working with notebooks                           |
@@ -35,13 +35,16 @@ Under the hood:
 
 ## Branch Strategy
 
-- **`main`** – The deployed branch. Contains the fully built MkDocs site (HTML, CSS, JS). Never edit content directly here; use `just sync` to merge from `obsidian`.
+- **`main`** – The deployed branch. Contains the fully built MkDocs site (HTML, CSS, JS). Never edit content directly here; use `just sync` to update it from `obsidian`.
 - **`obsidian`** – The content branch. All notes, blog posts, and project logs are edited here. The `docs/note/` directory is structured for optimal viewing in Obsidian.
+
+`just sync` fetches and reconciles both branches with `origin` before pushing. It never creates machine-local diverging merge commits: once both branches are reconciled it fast-forwards `main` to `obsidian` (or performs one reconciliation merge if history is already diverged), then fast-forwards `obsidian` to `main` so **`obsidian` and `main` end up pointing to the same commit**. That keeps the parent repository's `docs/wiki` submodule pointer deterministic regardless of which branch is checked out locally, and avoids submodule pointer conflicts between machines.
 
 To make changes:
 1. `just obsidian` – switch to the content branch.
 2. Edit files in `docs/note/`, `docs/blog/`, or `docs/projects/`.
-3. `just sync` – merge into `main` and deploy.
+3. `just update` – commit and push `obsidian` (rebasing on `origin/obsidian` if another machine pushed).
+4. `just sync` – reconcile/push both branches and deploy.
 
 ## Architecture
 
@@ -59,8 +62,10 @@ The site is configured in `mkdocs.yml`. Key plugins include:
 - **`overrides/`** – Custom HTML templates that override Material theme components.
 - **`docs/assets/`** – Custom CSS, JavaScript, and webfonts.
 - **`scripts/hooks/`** – MkDocs hooks that run during the build process (e.g., adding copyright notices, modifying links, enabling fancybox for images).
-- **`scripts/deploy.py`** – Handles the GitHub Pages deployment (builds the site, commits to `main`, and pushes).
-- **`scripts/update.py`** – Updates the `obsidian` branch with external changes (e.g., pulling from upstream templates).
+- **`scripts/sync.py`** – Reconciles `obsidian`/`main` with `origin`, fast-forwards both to the same commit, pushes them, and invokes `deploy.py`.
+- **`scripts/deploy.py`** – Runs pre-commit hooks and pushes `main` (which triggers the GitHub Actions Pages deploy).
+- **`scripts/update.py`** – Commits local `obsidian` changes, rebases on `origin/obsidian`, and pushes.
+- **`scripts/git_utils.py`** – Shared portable git helpers used by the scripts above.
 
 ### Content Structure
 - **`docs/note/`** – Notes are grouped under lowercase topic directories such as `ai/`, `audio/`, `csa/`, `dbs/`, `dsa/`, `hdl/`, `lang/`, `math/`, `misc/`, `ml/`, `net/`, `os/`, `se/`, and `tools/`. Each topic folder contains Markdown files and may contain assets or notebooks.

@@ -17,24 +17,24 @@ serve:
 deploy:
     uv run scripts/deploy.py
 
+# Push local obsidian commits (rebases on origin/obsidian before pushing).
+update:
+    uv sync
+    uv run --no-sync scripts/update.py
+
 jupyter:
     uv run jupyter-lab
 
-# Publish the obsidian branch to main and deploy.
+# Fetch/reconcile obsidian and main, push both, and deploy.
+# Both branches are left pointing to the same commit.
 sync:
     # Sync the environment first: the encrypted-notes git filter runs from it.
     uv sync
-    git checkout main
-    git merge obsidian -m "Sync from obsidian"
     # Do not let uv re-sync mid-flow; the filter environment must stay stable.
-    uv run --no-sync scripts/deploy.py
+    uv run --no-sync scripts/sync.py
 
 obsidian:
     git checkout obsidian
-
-update:
-    just ob
-    uv run scripts/update.py
 
 usync:
     just u
