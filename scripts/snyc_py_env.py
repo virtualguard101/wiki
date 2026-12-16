@@ -1,12 +1,22 @@
 #!/usr/bin/env python3
 
 import subprocess
+import sys
+from pathlib import Path
+
 
 def sync_py_env():
-    """Sync Python environment from uv env to requirements.txt
-    """
-    subprocess.run(["rm", "-f", "requirements.txt"])
-    subprocess.run("uv pip freeze > requirements.txt", shell=True, check=True)
+    """Sync Python environment from uv env to requirements.txt."""
+    result = subprocess.run(
+        ["uv", "pip", "freeze"],
+        text=True,
+        encoding="utf-8",
+        capture_output=True,
+        check=True,
+    )
+    requirements = Path(__file__).resolve().parent.parent / "requirements.txt"
+    requirements.write_text(result.stdout, encoding="utf-8")
+
 
 if __name__ == "__main__":
-    sync_py_env()
+    sys.exit(sync_py_env() or 0)
