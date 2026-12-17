@@ -370,6 +370,8 @@ nav:
       - 安全要点: "note/misc/Web安全要点.md"
       - Vue3要点: "note/misc/Vue3开发要点.md"
     - Cyber:
+      # - 密码学:
+
       - 逆向工程:
         - 程序控制流的逆向分析: "note/cyber/re/程序控制流的逆向分析.md"
 
