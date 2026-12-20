@@ -298,7 +298,7 @@ nav:
           - Routing States: "note/net/cs168/Routing States.md"
           - Distance-Vector Protocols: "note/net/cs168/Distance-Vector Protocols.md"
         - Traceroute: "note/net/cs168/Traceroute.md"
-      - 移动通信原理:
+      - LTE移动通信系统:
         - 移动通信系统的基本概念: "note/net/umts/移动通信系统的基本概念.md"
         - OFDM技术: "note/net/umts/OFDM技术.md"
         - MIMO多天线技术: "note/net/umts/MIMO多天线技术.md"
@@ -308,7 +308,7 @@ nav:
         - 物理层上行传输过程: "note/net/umts/物理层上行传输过程.md"
         - 物理层下行传输过程: "note/net/umts/物理层下行传输过程.md"
         - LTE随机接入过程: "note/net/umts/LTE随机接入过程.md"
-        - 移动通信网络安全问题: "net/umts/移动通信网络安全问题.md"
+        - 移动通信网络安全问题: "note/net/umts/移动通信网络安全问题.md"
       - 套接字接口: "note/net/套接字接口.md"
     - 数据库系统:
       - CMU 15-445:

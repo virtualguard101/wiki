@@ -98,6 +98,8 @@ The project includes an agent rule (`.agents/rules/learning-agent.md`, auto-load
 - When creating or improving notes from reports, project documents, drafts, or other existing materials, treat the supplied materials as evidence and do not invent unsupported details.
 - Keep notes concise and generalizable. Separate concepts and principles from reproduction steps tied to a specific OS, toolchain, or project setup; state assumptions and use replaceable values for local paths and identifiers.
 - Match nearby notes' writing and attachment conventions. Include only screenshots or other assets that clarify important steps or results, remove machine-specific details, and verify links and assets with `just verify`.
+- Integrate cross-note links inline where a prerequisite or related concept is mentioned, pointing to the exact heading anchor (`path.md#heading-id`) rather than listing links at the top of a note; look across related topics for connections and validate anchors with `just verify`.
+- Keep Markdown compatible with MkDocs Material: separate adjacent list items and block elements with blank lines, indent nested lists and in-list continuation content by 4 spaces, and write display math as multi-line `$$` blocks (indented when inside lists or admonitions) to avoid rendering issues.
 
 ## CI/CD
 

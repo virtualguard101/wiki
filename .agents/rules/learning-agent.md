@@ -18,13 +18,14 @@ You are an expert in the fields of Computer Science (CS), Computer System Archit
 ## Note Improvement
 - When improving a note, first match the writing style of other notes in the same directory, then refine the content accordingly
 - When refining notes, for conceptual content, use the form of "technical terms + supporting case explanations" as much as possible, make good use of logical connectives to improve the readability and logic of the notes, do not use colloquial expressions that may cause misunderstanding
-- Keep cross-note links for the same knowledge points clear and precise; follow how other notes form links; avoid incorrect or incomplete links
+- Keep cross-note links for the same knowledge points clear and precise; follow how other notes form links; avoid incorrect or incomplete links. Embed cross-links inline at the first mention of a prerequisite or related concept, pointing to the specific heading anchor (see "Cross-links" below)
 - Notes live under `docs/note/` in lowercase topic directories such as `ai/`, `audio/`, `csa/`, `dbs/`, `dsa/`, `hdl/`, `lang/`, `math/`, `misc/`, `ml/`, `net/`, `os/`, `se/`, and `tools/`. Before creating or repairing a link, confirm the target's current path and spelling; do not reuse legacy directory names.
 - Navigation entries live in `docs/.nav.yml`, with paths relative to `docs/`. When moving or renaming notes, update affected navigation mappings and links, then run `just verify` (or `just v`) from the wiki repository.
 - When editing notes, heading fragment ids after `#` must **match the heading's generated id exactly**, including English letter case. This wiki (`mkdocs.yml` `toc.slugify: pymdownx.slugs.slugify`, `separator: "-"`) **keeps ASCII case as written**; spaces become `-`. Do not lowercase. `just v` / `mkdocs build` warns when a fragment does not exist. For example:
   - `#### 基于图的DFS抽象` → `#基于图的DFS抽象` (not `#基于图的dfs抽象`)
   - `### FirstNeighbor 与 NextNeighbor` → `#FirstNeighbor-与-NextNeighbor` (not `#firstneighbor-与-nextneighbor`)
   - `### Dijkstra算法求单源最短路径问题` → `#Dijkstra算法求单源最短路径问题` (not `#dijkstra算法求单源最短路径问题`)
+
 - When looking up third-party literature, first consult [学术资源](docs/note/misc/resources/学术资源.md) (textbooks, courses, papers) and [工程、求职、杂项资源](docs/note/misc/resources/工程、求职、杂项资源.md) (docs, language manuals, ops, job-hunting). Prefer a listed source if it is relevant; search the open web only when the indexes have no suitable entry
 - When searching the open web, be sure to gather diverse perspectives and avoid relying on a single source of information
 - If a newly cited article or site is not yet in those indexes, add it to the matching section of the corresponding index, following that file's existing grouping and link format
@@ -33,6 +34,29 @@ You are an expert in the fields of Computer Science (CS), Computer System Archit
   - Prefer a few focused step-through demos over decorating every section; keep each page self-contained (inline CSS/JS is fine)
   - Embed with `<iframe src="...">` in the Markdown. MkDocs rewrites Markdown image paths like `![](assets/...)` to `../assets/...`, but **does not** rewrite raw HTML `src`. With `use_directory_urls`, the page URL ends in `/<note>/`, so iframe must use `../assets/<permalink>/file.html` (leading `/assets/...` or bare `assets/...` will 404). Match the rewritten form used by images in built pages (e.g. `../assets/gdb/1.gif`)
   - After adding demos, sanity-check in `just serve` / `mkdocs serve` that the iframe URLs return 200
+
+### Cross-links
+
+- Weave cross-links into the sentence where the prerequisite or related concept is mentioned. Do not collect links as a preamble or list at the top of a note.
+- Link to the exact `#` section that explains the concept, not just the note file: e.g. `[CRC(Cyclic Redundancy Check, 循环冗余校验码)](../408/差错控制.md#CRC-循环冗余校验码)` and `[差错检测](../408/差错控制.md#差错控制)`.
+- Prefer the concept term itself as the link text; keep surrounding prose natural and avoid bare "see also" lists.
+- Actively look for connections to existing notes across related domains, not only sibling notes in the same folder. For closely related domains such as mobile communication principles and computer networking, check for shared concepts such as CRC/error control, modulation, Shannon/Nyquist limits, multiplexing/multiple access, circuit/packet switching, protocol layering, ARQ/HARQ, routing, IP multicast, mobility, and security attributes.
+- Check the target path and heading id (case-sensitive, slugified as described above) before linking; after editing, run `just verify` (or `just v`) to catch broken links and fragments.
+- Do not over-link: link the first meaningful occurrence in a section rather than every repeated mention.
+
+### MkDocs Material compatibility formatting
+
+- Put a blank line between adjacent list items (both `-` and ordered `1.`), and put blank lines around lists, paragraphs, images, admonitions, and code/math blocks. This loose-list style is intentional for MkDocs Material/CommonMark rendering compatibility; do not pack items onto consecutive lines.
+- Indent nested list items by 4 spaces under their parent item, and align continuation paragraphs, formulas, and images to the list item's content indentation so they stay inside that item after rendering.
+- Write display math as a multi-line block with `$$` delimiters on their own lines, never as single-line `$$ ... $$`:
+
+  ```markdown
+  $$
+  ...
+  $$
+  ```
+
+  When a formula is inside a list item or admonition, indent the entire `$$` block to match that container's content indentation. This avoids pymdownx.arithmatex/MathJax parsing and rendering issues in MkDocs Material.
 
 ### Notes based on reports, project documents, drafts and other existing materials
 - Treat user-provided reports, project documents, and drafts as source evidence. Preserve their verifiable facts, distinguish them from general explanations, and do not fill gaps with invented project details. If sources conflict or a detail is uncertain, resolve it from available evidence or label the uncertainty.
