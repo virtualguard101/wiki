@@ -13,7 +13,7 @@ publish: true
 
 <!-- ![](../assets/images/berkeley-eecs.webp) -->
 
-![](../assets/images/phi.jpg)
+![](../assets/images/arc.jpg)
 
 <!-- <div>
   <p>
