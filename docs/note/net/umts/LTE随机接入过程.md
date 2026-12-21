@@ -116,7 +116,7 @@ LTE 支持 5 种随机接入前导格式(格式 0~4), 以适应不同小区半�
 | 3 | 3 | 839 | $21024T_s$ | $2 \times 24576T_s$ | 100.16 km |
 | 4(仅 TDD) | UpPTS | 139 | $448T_s$ | $4096T_s$ | 1.406 km |
 
-其中 $T_s = 1/(15000 \times 2048)$ s. 格式 0~3 为 FDD 和 TDD 共用; 格式 4 仅用于 TDD 的特殊时隙 UpPTS(上行导频时隙), 覆盖范围较小但占用时间最短. 不同格式的 GT 长度不同: 例如格式 0 占用 1 个子帧(30720 $T_s$), 去掉 CP 和序列后剩余 GT 约 96.875 μs, 对应最大小区半径约 $c \times 96.875\ \mu\mathrm{s}/2 = 14.53$ km. 小区半径越大, 需要的 GT 越长, 前导占用的子帧数也越多.
+其中 $T_s = 1/(15000 \times 2048)\ \mathrm{s}$. 格式 0~3 为 FDD 和 TDD 共用; 格式 4 仅用于 TDD 的特殊时隙 UpPTS(上行导频时隙), 覆盖范围较小但占用时间最短. 不同格式的 GT 长度不同: 例如格式 0 占用 1 个子帧($30720 T_s$), 去掉 CP 和序列后剩余 GT 约 $96.875\ \mu\mathrm{s}$, 对应最大小区半径约 $c \times 96.875\ \mu\mathrm{s}/2 = 14.53\ \mathrm{km}$. 小区半径越大, 需要的 GT 越长, 前导占用的子帧数也越多.
 
 前导格式由 PRACH 配置索引(prach-ConfigIndex)决定, 参数路径为 `SystemInformationBlockType2 -> radioResourceConfigCommon -> RadioResourceConfigCommonSIB -> prach-Config -> PRACH-ConfigSIB -> prach-ConfigInfo -> prach-ConfigIndex`. 配置索引与格式的对应关系为:
 

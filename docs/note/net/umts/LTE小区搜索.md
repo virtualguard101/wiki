@@ -264,7 +264,7 @@ SIB 由 Rel-8 的 SIB1~SIB11 以及 Rel-9~12 的 SIB12~SIB17 等组成:
 | SIB16 | GPS 定时和协调世界时间信息 |
 | SIB17 | LTE 与 WLAN 之间的通信转换信息 |
 
-SIB1 每 80 ms 在子帧 5 传输一次; SIB2 第一次在子帧 5 且满足 SFN mod 8 = 0 的无线帧传输, 后续重传在所有满足 SFN mod 2 = 0 的无线帧子帧 5. 除 SIB1 外, SIB 被映射到一个或多个系统信息(SI)消息, SI 是 DL-SCH 上的实际传输块. 映射到同一 SI 的 SIB 必须有相同传输周期, 且一个 SI 的信息比特总数不能超过一个传输块的上限. SI 在 SIB1 指示的时间窗内传输, 由 PDCCH 上的 SI-RNTI 指示, 终端无需对每个 SI 单独指示; SI 时间窗长度和周期由 SIB1 给出.
+SIB1 每 80 ms 在子帧 5 传输一次; SIB2 第一次在子帧 5 且满足 $\mathrm{SFN} \bmod 8 = 0$ 的无线帧传输, 后续重传在所有满足 $\mathrm{SFN} \bmod 2 = 0$ 的无线帧子帧 5. 除 SIB1 外, SIB 被映射到一个或多个系统信息(SI)消息, SI 是 DL-SCH 上的实际传输块. 映射到同一 SI 的 SIB 必须有相同传输周期, 且一个 SI 的信息比特总数不能超过一个传输块的上限. SI 在 SIB1 指示的时间窗内传输, 由 PDCCH 上的 SI-RNTI 指示, 终端无需对每个 SI 单独指示; SI 时间窗长度和周期由 SIB1 给出.
 
 ### PBCH
 
