@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPS-AKA 认证原理及流程</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.readout { display: grid; gap: 4px; font-size: 12px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+.readout .row.muted-row b { color: var(--faint); }
+.readout .row.bad-row b { color: var(--red); }
+.readout .row.ok-row b { color: var(--green); }
+.key { font-size: 12.5px; line-height: 1.7; }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>EPS-AKA 认证原理与流程</h1>
+    <p class="lead">UE/USIM 与 MME(服务网)、HSS/AuC(归属网) 通过挑战-应答完成双向鉴权并推演会话密钥. 逐步查看消息与认证向量, 切换异常场景观察鉴权在哪里失败.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-s="normal"><span class="dot"></span>正常鉴权</button>
+      <button class="tab" data-s="tamper"><span class="dot"></span>AUTN 被篡改</button>
+      <button class="tab" data-s="badres"><span class="dot"></span>RES 不匹配</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>EPS-AKA 信令时序</b><span class="legend">
+        <span class="sw"><i style="background:var(--accent)"></i>请求/挑战</span>
+        <span class="sw"><i style="background:var(--green)"></i>响应/成功</span>
+        <span class="sw"><i style="background:var(--red)"></i>失败</span>
+      </span></div>
+      <svg id="seq" viewBox="0 0 760 580" style="width:100%;height:auto;max-width:900px;margin:0 auto;display:block"></svg>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="pane">
+        <div class="pane-t"><b>当前步骤</b><span class="pill" id="stepPill"></span></div>
+        <div class="prose" id="stepBox"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>认证向量与密钥 (示意值)</b></div>
+        <div class="readout" id="valBox"></div>
+        <div class="prose" id="keyNote" style="margin-top:6px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var scenario = 'normal', step = 0;
+  var X = [120, 380, 640];
+  var NAMES = ['UE / USIM', 'MME (服务网)', 'HSS / AuC (归属网)'];
+  var MAXSTEP = { normal: 7, tamper: 4, badres: 6 };
+
+  function hex(n, seed) {
+    var r = D.rng(seed), s = '';
+    for (var i = 0; i < n; i++) s += '0123456789ABCDEF'[Math.floor(r() * 16)];
+    return s;
+  }
+  var vals = {};
+  function genVals() {
+    var sd = scenario === 'tamper' ? 77 : scenario === 'badres' ? 99 : 42;
+    vals.rand = hex(16, sd * 3 + 1);
+    vals.autn = hex(16, sd * 3 + 2);
+    vals.xres = hex(12, sd * 3 + 3);
+    vals.res = scenario === 'badres' ? hex(12, sd * 3 + 4).slice(0, 12) : vals.xres;
+    vals.kasme = hex(16, sd * 3 + 5);
+    vals.imsi = '46000' + (1000000000 + (sd * 1234567) % 899999999);
+    vals.snid = '460-00';
+  }
+
+  var STEPS = [
+    { title: '① 接入请求与身份获取', text: 'UE 向 MME 发送接入请求; 若 MME 需要用户永久身份, 向 UE 发送 <b>Identity Request</b>; UE 返回 <b>IMSI, IMEI</b> 等标识, eNB 转发时还会加入服务网标识 <b>SN Identity</b>.',
+      key: 'IMSI 是永久身份; 正式通信中应尽量用临时标识 GUTI/S-TMSI 避免 IMSI 明文暴露.' },
+    { title: '② MME 向 HSS 请求认证数据', text: 'MME 向 HSS 发送 <b>Authentication Data Request</b>, 包含三个关键参数: <code>IMSI</code>, 服务网标识 <code>SN ID</code> (如 MCC+MNC), 网络类型 <code>Network Type</code> (EPS 场景为 E-UTRAN).',
+      key: 'HSS 只在归属网络内部, MME 通过 S6 接口与 HSS 交互用户资料.' },
+    { title: '③ HSS/AuC 生成 EPS 认证向量', text: 'HSS 根据 IMSI 与 SN ID 验证用户身份和服务网; 通过后用根密钥 \\(K\\) 生成认证向量 \\(\\mathrm{EPS\\ AV} = (\\mathrm{RAND}, \\mathrm{AUTN}, \\mathrm{XRES}, K_{\\mathrm{ASME}})\\), 经 <b>Authentication Data Response</b> 返回 MME. MME 保存认证向量并分配密钥集标识 \\(KSI_{\\mathrm{ASME}}\\).',
+      key: '\\(\\mathrm{RAND}\\): 随机挑战; \\(\\mathrm{AUTN}\\): 鉴权令牌 (让 UE 验证网络身份); \\(\\mathrm{XRES}\\): 期望响应; \\(K_{\\mathrm{ASME}}\\): 接入安全管理实体密钥.' },
+    { title: '④ MME 发起用户鉴权挑战', text: 'MME 通过 <b>User Authentication Request</b> 把 \\(\\mathrm{RAND}\\), \\(\\mathrm{AUTN}\\) 和 \\(KSI_{\\mathrm{ASME}}\\) 发送给 UE.',
+      key: '挑战-应答: 网络给随机数, UE 证明自己持有根密钥 \\(K\\) 而不需要把 \\(K\\) 发出去.' },
+    { title: '⑤ UE 验证网络并计算应答', text: 'UE 验证 <b>AUTN</b> (包含鉴权管理域 AMF 等), 核实网络身份, 防止连接到伪基站; 验证通过后用 USIM 中的根密钥 \\(K\\) 和 \\(\\mathrm{RAND}\\) 生成挑战应答码 \\(\\mathrm{RES}\\).',
+      key: 'AUTN 验证失败说明网络不可信或被篡改 → UE 拒绝鉴权, 这就是双向鉴权.' },
+    { title: '⑥ UE 返回 RES', text: 'UE 通过 <b>User Authentication Response</b> 把 \\(\\mathrm{RES}\\) 返回给 MME. 注意根密钥 \\(K\\) 与会话密钥始终不出现在空口消息中.',
+      key: '空口只传 \\(\\mathrm{RAND}, \\mathrm{AUTN}, \\mathrm{RES}\\) 等挑战应答参数; 密钥靠双方本地推演.' },
+    { title: '⑦ MME 比对 RES 与 XRES', text: 'MME 比较 UE 返回的 \\(\\mathrm{RES}\\) 与 HSS 给出的 \\(\\mathrm{XRES}\\): 若 \\(\\mathrm{RES} = \\mathrm{XRES}\\) 则鉴权成功; 否则鉴权失败.',
+      key: '\\(\\mathrm{RES}\\) 相等证明 UE 持有与 HSS 相同的根密钥 \\(K\\).' },
+    { title: '⑧ 密钥推演与安全上下文建立', text: '鉴权成功后, UE 根据 USIM 中的根密钥 \\(K\\) 生成 \\(\\mathrm{CK}\\) 和 \\(\\mathrm{IK}\\), 再结合 \\(KSI_{\\mathrm{ASME}}\\) 与 \\(\\mathrm{SN\\ ID}\\) 计算出 \\(K_{\\mathrm{ASME}}\\); MME/HSS 侧也能得到相同的 \\(K_{\\mathrm{ASME}}\\). 至此双方建立安全上下文, 后续由 \\(K_{\\mathrm{ASME}}\\) 推演 NAS 与接入层的加密/完整性保护密钥.',
+      key: '\\(K_{\\mathrm{ASME}} \\to\\) NAS 加密/完整性密钥, 以及 \\(K_{\\mathrm{eNB}} \\to\\) AS 密钥; 根密钥与会话密钥都不通过空口明文传送.' }
+  ];
+
+  var EVENTS = [
+    { s: 0, type: 'arrow', from: 0, to: 1, y: 84, label: 'Attach Request', color: 'accent' },
+    { s: 0, type: 'arrow', from: 1, to: 0, y: 118, label: 'Identity Request', sub: 'MME 需要永久身份时', color: 'accent', dash: true },
+    { s: 0, type: 'arrow', from: 0, to: 1, y: 152, label: 'Identity Response (IMSI, IMEI)', sub: 'eNB 转发时加入 SN ID', color: 'green' },
+    { s: 1, type: 'arrow', from: 1, to: 2, y: 190, label: 'Authentication Data Request', sub: 'IMSI, SN ID, Network Type', color: 'accent' },
+    { s: 2, type: 'self', at: 2, y: 230, label: '生成 EPS AV', sub: 'RAND, AUTN, XRES, K_ASME' },
+    { s: 2, type: 'arrow', from: 2, to: 1, y: 274, label: 'Authentication Data Response (EPS AV)', color: 'green' },
+    { s: 3, type: 'arrow', from: 1, to: 0, y: 312, label: 'User Authentication Request', sub: 'RAND, AUTN, KSI_ASME', color: 'accent' },
+    { s: 4, type: 'self', at: 0, y: 354, label: '验证 AUTN; 计算 RES', sub: 'RES = f_K(RAND)' },
+    { s: 5, type: 'arrow', from: 0, to: 1, y: 398, label: 'User Authentication Response (RES)', color: 'green' },
+    { s: 6, type: 'self', at: 1, y: 440, label: '比较 RES 与 XRES', sub: 'RES = XRES ?' },
+    { s: 7, type: 'self', at: 0, y: 482, label: '推演 K_ASME', sub: 'K, RAND, SN ID, KSI → K_ASME' },
+    { s: 7, type: 'arrow', from: 2, to: 1, y: 530, label: 'HSS 侧也能得到相同 K_ASME', sub: '建立安全上下文 → 推演 NAS/AS 密钥', color: 'green', dash: true }
+  ];
+
+  function drawSeq() {
+    var svg = $('#seq');
+    var NS = 'http://www.w3.org/2000/svg';
+    var maxS = MAXSTEP[scenario];
+    var html = '';
+    // defs markers
+    html += '<defs>' +
+      '<marker id="mk-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="' + D.css('--accent') + '"/></marker>' +
+      '<marker id="mk-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="' + D.css('--green') + '"/></marker>' +
+      '<marker id="mk-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="' + D.css('--red') + '"/></marker>' +
+      '</defs>';
+    // lifelines and headers
+    NAMES.forEach(function (nm, i) {
+      var x = X[i];
+      html += '<rect x="' + (x - 82) + '" y="14" width="164" height="34" rx="9" fill="' + D.css('--card') + '" stroke="' + D.css('--line2') + '"/>';
+      html += '<text x="' + x + '" y="31" text-anchor="middle" dominant-baseline="middle" font-size="12.5" font-weight="600" fill="' + D.css('--text') + '" font-family="' + D.css('--font') + '">' + nm + '</text>';
+      html += '<line x1="' + x + '" y1="48" x2="' + x + '" y2="560" stroke="' + D.css('--line2') + '" stroke-dasharray="4 4"/>';
+    });
+    // events up to current step or failure
+    EVENTS.forEach(function (ev) {
+      var visible = ev.s <= step;
+      // hide post-failure steps automatically because step cannot exceed failure; but initial display of all if step >= ev.s
+      if (!visible) return;
+      var isNow = ev.s === step;
+      var fail = false;
+      if (scenario === 'tamper' && step === 4 && ev.s === 4) fail = true;
+      if (scenario === 'badres' && step === 6 && ev.s === 6) fail = true;
+      var col = fail ? D.css('--red') : D.css('--' + (ev.color || 'accent'));
+      var marker = fail ? 'mk-red' : 'mk-' + (ev.color || 'accent');
+      var op = isNow ? 1 : 0.65;
+      if (ev.type === 'arrow') {
+        var x1 = X[ev.from], x2 = X[ev.to];
+        var dir = x2 > x1 ? 1 : -1;
+        var xe = x2 - dir * 4;
+        html += '<g opacity="' + op + '">';
+        html += '<line x1="' + x1 + '" y1="' + ev.y + '" x2="' + xe + '" y2="' + ev.y + '" stroke="' + col + '" stroke-width="' + (isNow ? 2.3 : 1.5) + '"' + (ev.dash ? ' stroke-dasharray="5 3"' : '') + ' marker-end="url(#' + marker + ')"/>';
+        html += '<text x="' + ((x1 + x2) / 2) + '" y="' + (ev.y - 7) + '" text-anchor="middle" font-size="11" font-weight="' + (isNow ? 600 : 400) + '" fill="' + (isNow ? col : D.css('--text')) + '" font-family="' + D.css('--font') + '">' + ev.label + '</text>';
+        if (ev.sub) html += '<text x="' + ((x1 + x2) / 2) + '" y="' + (ev.y + 14) + '" text-anchor="middle" font-size="10" fill="' + D.css('--muted') + '" font-family="' + D.css('--font') + '">' + ev.sub + '</text>';
+        html += '</g>';
+      } else {
+        var x = X[ev.at];
+        var start = ev.at === 0 ? x + 10 : x - 220;
+        if (ev.at === 2) start = x - 220;
+        html += '<g opacity="' + op + '">';
+        html += '<rect x="' + start + '" y="' + (ev.y - 16) + '" width="210" height="38" rx="8" fill="' + D.css('--sub') + '" stroke="' + col + '" stroke-width="' + (isNow ? 1.8 : 1) + '"' + (fail ? ' stroke-dasharray="4 3"' : '') + '"/>';
+        html += '<text x="' + (start + 10) + '" y="' + (ev.y - 2) + '" font-size="11" font-weight="600" fill="' + (isNow ? col : D.css('--text')) + '" font-family="' + D.css('--font') + '">' + ev.label + '</text>';
+        html += '<text x="' + (start + 10) + '" y="' + (ev.y + 13) + '" font-size="10" fill="' + D.css('--muted') + '" font-family="' + D.css('--font') + '">' + (fail ? '✗ 失败' : ev.sub) + '</text>';
+        html += '</g>';
+      }
+    });
+    // failure indicator
+    if ((scenario === 'tamper' && step >= 4) || (scenario === 'badres' && step >= 6)) {
+      var failStep = scenario === 'tamper' ? 4 : 6;
+      var at = scenario === 'tamper' ? 0 : 1;
+      var fy = scenario === 'tamper' ? 404 : 492;
+      html += '<text x="' + X[at] + '" y="' + fy + '" text-anchor="middle" font-size="11.5" font-weight="700" fill="' + D.css('--red') + '" font-family="' + D.css('--font') + '">✗ ' + (scenario === 'tamper' ? 'AUTN 验证失败, 拒绝网络' : 'RES ≠ XRES, 鉴权失败') + '</text>';
+    }
+    svg.innerHTML = html;
+  }
+
+  function renderStep() {
+    var maxS = MAXSTEP[scenario];
+    var st = STEPS[step];
+    // adjust text for anomaly scenarios
+    var title = st.title, text = st.text, key = st.key;
+    if (scenario === 'tamper' && step === 4) {
+      title = '⑤ UE 验证 AUTN 失败 (异常场景)';
+      text = '攻击者/中间人篡改了 \\(\\mathrm{AUTN}\\), UE 用根密钥 \\(K\\) 验证其鉴权令牌 (MAC/AMF 等) 失败, 无法确认网络身份. UE <b>拒绝</b>本次鉴权, 不返回 \\(\\mathrm{RES}\\), 流程终止. 这体现了 EPS-AKA 的<b>双向鉴权</b>: UE 也能验证网络.';
+      key = 'AUTN 保护网络身份; 验证失败说明网络不可信或被篡改, 直接中止.';
+    } else if (scenario === 'badres' && step === 6) {
+      title = '⑦ MME 比对 RES 与 XRES 失败 (异常场景)';
+      text = 'UE 返回的 \\(\\mathrm{RES}\\) 与 HSS 给出的 \\(\\mathrm{XRES}\\) 不相等, 说明 UE 没有正确的根密钥 \\(K\\) 或响应被伪造/篡改. MME 判定<b>鉴权失败</b>, 不建立安全上下文, 流程终止.';
+      key = '\\(\\mathrm{RES} = \\mathrm{XRES}\\) 才能证明 UE 身份合法; 失败则拒绝接入.';
+    }
+    $('#stepPill').textContent = '第 ' + (step + 1) + ' / 8 步';
+    $('#stepBox').innerHTML = '<h2 style="margin:0 0 4px;font-size:14px">' + title + '</h2><p>' + text + '</p><div class="key"><b>要点</b>' + key + '</div>';
+
+    var fail = (scenario === 'tamper' && step >= 4) || (scenario === 'badres' && step >= 6);
+    var success = scenario === 'normal' && step >= 7;
+    var rows = [
+      ['IMSI (示意)', vals.imsi],
+      ['SN ID', vals.snid],
+      ['\\(\\mathrm{RAND}\\) (随机挑战)', vals.rand],
+      ['\\(\\mathrm{AUTN}\\) (鉴权令牌)', step >= 2 ? vals.autn + (scenario === 'tamper' && step >= 4 ? ' ✗' : '') : '—'],
+      ['\\(\\mathrm{XRES}\\) (HSS 期望响应)', step >= 2 ? vals.xres : '—'],
+      ['\\(\\mathrm{RES}\\) (UE 应答)', step >= 5 ? vals.res + (scenario === 'badres' && step >= 6 ? ' ✗' : '') : '—'],
+      ['\\(K_{\\mathrm{ASME}}\\) (接入安全管理密钥)', step >= 7 ? vals.kasme : (step >= 2 && step < 7 ? '已生成于 AV 中 (尚未推演)' : '—')]
+    ];
+    var html = '';
+    rows.forEach(function (r) {
+      var bad = r[1].indexOf('✗') >= 0;
+      html += '<div class="row' + (bad ? ' bad-row' : '') + '"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>';
+    });
+    if (fail) html += '<div class="row bad-row"><span>鉴权结果</span><b>失败 ✗ 不建立安全上下文</b></div>';
+    else if (success) html += '<div class="row ok-row"><span>鉴权结果</span><b>成功 ✓ 安全上下文已建立</b></div>';
+    else html += '<div class="row"><span>鉴权结果</span><b>进行中…</b></div>';
+    $('#valBox').innerHTML = html;
+    $('#keyNote').innerHTML = '<p><b>密钥存储</b>: 根密钥 \\(K\\) 只保存在 <b>USIM</b> 与 <b>HSS/AuC</b>; 空口只传 \\(\\mathrm{RAND}, \\mathrm{AUTN}, \\mathrm{RES}\\) 等, 密钥由双方本地推演. MME 持有 \\(\\mathrm{EPS\\ AV} / K_{\\mathrm{ASME}}\\), 不掌握根密钥 \\(K\\).</p>';
+
+    // narr
+    var ntext;
+    if (fail) ntext = '异常场景 <b>' + (scenario === 'tamper' ? 'AUTN 被篡改' : 'RES 不匹配') + '</b>: ' + text;
+    else if (success) ntext = '鉴权与密钥协商完成: UE 与网络侧都推演出相同的 \\(K_{\\mathrm{ASME}}\\), 建立安全上下文, 后续由 \\(K_{\\mathrm{ASME}}\\) 推演 NAS 与接入层的加密/完整性保护密钥. 根密钥 \\(K\\) 和会话密钥都没有通过空口明文传送.';
+    else ntext = text;
+    $('#narr').innerHTML = '<div class="meta"><span>EPS-AKA</span><span class="badge">' + (scenario === 'normal' ? '正常鉴权' : scenario === 'tamper' ? 'AUTN 被篡改' : 'RES 不匹配') + ' · 第 ' + (step + 1) + ' / 8 步</span></div>' +
+      '<h2>' + title + '</h2><p>' + ntext + '</p><div class="key"><b>要点</b>' + key + '</div>';
+
+    var total = maxS + 1;
+    $('#ctl').innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button><button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<div class="dots">' + Array.from({ length: 8 }, function (_, k) { return '<button data-i="' + k + '"' + (k === step ? ' class="on"' : k < step ? ' class="done"' : '') + (k > maxS ? ' disabled' : '') + '></button>'; }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button><span class="hint"><kbd>←</kbd><kbd>→</kbd>切换步骤</span>';
+    $('#ctl').querySelector('[data-a="prev"]').disabled = step === 0;
+    $('#ctl').querySelector('[data-a="next"]').disabled = step >= maxS;
+    drawSeq();
+    D.fit();
+  }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    scenario = b.dataset.s; step = 0; genVals();
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    renderStep();
+  };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var maxS = MAXSTEP[scenario];
+    if (b.dataset.i != null && !b.disabled) step = Math.min(+b.dataset.i, maxS);
+    else if (b.dataset.a === 'prev') step = Math.max(0, step - 1);
+    else if (b.dataset.a === 'next') step = Math.min(maxS, step + 1);
+    else if (b.dataset.a === 'reset') step = 0;
+    renderStep();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    step = D.clamp(step + (e.key === 'ArrowRight' ? 1 : -1), 0, MAXSTEP[scenario]);
+    renderStep();
+  });
+  document.addEventListener('themechange', drawSeq);
+
+  genVals(); renderStep();
+})();
+
+</script>
+</body>
+</html>

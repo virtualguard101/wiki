@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多用户资源调度算法</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.readout { display: grid; gap: 4px; font-size: 12px; }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>多用户资源调度算法: 吞吐量 vs 公平性</h1>
+    <p class="lead">5 个用户处于不同信道条件 (用户 1 靠近基站, 用户 5 在小区边缘). 每个时隙各用户瞬时速率随机变化; 切换算法并逐时隙运行, 观察谁被调度、累计吞吐量和 Jain 公平指数如何变化.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-a="maxci"><span class="dot"></span>最大载干比 Max C/I</button>
+      <button class="tab" data-a="rr"><span class="dot"></span>轮询 RR</button>
+      <button class="tab" data-a="pf"><span class="dot"></span>比例公平 PF</button>
+      <button class="tab" data-a="fair"><span class="dot"></span>公平吞吐量</button>
+      <button class="tab" data-a="lwdf"><span class="dot"></span>M-LWDF</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>本时隙瞬时速率 \(r_i\)</b><span class="faint">高亮的用户获得本时隙资源</span></div>
+        <canvas id="cvRate" style="height:205px"></canvas>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>累计吞吐量 \(T_i\)</b><span class="pill" id="statPill"></span></div>
+        <canvas id="cvCum" style="height:205px"></canvas>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>调度决策表</b><span class="faint" id="slotLabel"></span></div>
+        <table class="tbl" id="priTbl"></table>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>算法说明</b></div>
+        <div class="prose" id="algoNote"></div>
+      </div>
+    </div>
+  </div>
+  <div class="ctl" id="ctl">
+    <button class="btn pri" data-a="step">运行 1 时隙 ›</button>
+    <button class="btn" data-a="play">▶ 自动播放</button>
+    <button class="btn" data-a="reset">↺ 重置</button>
+    <button class="btn" data-a="newch">↻ 新信道序列</button>
+    <span class="hint" id="hint"></span>
+  </div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var K = 5, MAXSLOT = 30, seed = 7;
+  var USERS = ['用户 1 (近点)', '用户 2', '用户 3', '用户 4', '用户 5 (边缘)'];
+  var MEAN_DB = [16, 12, 8, 5, 2];
+  var COLORS = ['--blue', '--green', '--amber', '--violet', '--cyan'];
+  var ALGOS = {
+    maxci: { name: '最大载干比 Max C/I', formula: '\\(n^* = \\arg\\max_n \\xi(n)\\)', pri: function (u, s) { return s.r[u]; }, text: '按瞬时载干比(速率)从高到低排序, 总是服务当前信道最好的用户. <b>优点</b>: 系统吞吐量最高, 实现简单. <b>缺点</b>: 完全不考虑公平, 信道差的用户可能一直"饿死", 常作为性能上限对照.' },
+    rr: { name: '轮询 RR', formula: '按固定顺序循环', pri: function (u, s) { return u === s.nextRR ? 1 : 0; }, text: '按确定顺序循环调度所有用户, 每个用户轮流占用时隙. <b>优点</b>: 短期与长期公平性最好. <b>缺点</b>: 不看信道质量, 把资源给信道很差的用户时会浪费容量, 系统吞吐量最低.' },
+    pf: { name: '比例公平 PF', formula: '\\(\\mathrm{PF}(n) = \\dfrac{r_n}{R_n}\\)', pri: function (u, s) { return s.r[u] / Math.max(s.avg[u], 0.05); }, text: '优先级 = 瞬时速率 / 平均速率. 瞬时信道好则优先级高; 之前拿得多、平均速率大的用户优先级自然降低. <b>优点</b>: 在吞吐量与公平性之间取得良好折中, 实际系统广泛采用.' },
+    fair: { name: '公平吞吐量', formula: '优先调度累计吞吐量最低者', pri: function (u, s) { return 1 / (s.cum[u] + 0.05); }, text: '按累计吞吐量反比定优先级, 累计吞吐量最低的用户优先. <b>目标</b>: 让所有用户获得几乎相同的吞吐量, 不管位置/信道质量. <b>代价</b>: 会牺牲部分系统总吞吐量.' },
+    lwdf: { name: '最大加权时延优先 M-LWDF', formula: '\\((1 + D_n)\\dfrac{r_n}{R_n}\\)', pri: function (u, s) { return (1 + s.delay[u]) * s.r[u] / Math.max(s.avg[u], 0.05); }, text: '在 PF 优先级基础上加入分组队列等待时延 \\(D_n\\). 等待越久优先级越高. <b>目标</b>: 在利用多用户信道分集提升吞吐量的同时, 兼顾实时业务的时延/QoS 要求.' }
+  };
+
+  var algo = 'maxci', seedRates = [];
+  var states = {};
+
+  function makeRates() {
+    var r = D.rng(seed * 1013 + 7);
+    seedRates = [];
+    var lin = MEAN_DB.map(function (db) { return Math.pow(10, db / 10); });
+    for (var s = 0; s < MAXSLOT; s++) {
+      var row = [];
+      for (var u = 0; u < K; u++) {
+        var uu = Math.max(r(), 1e-6);
+        var expo = -Math.log(uu);
+        var rate = Math.log2(1 + lin[u] * expo * 0.8);
+        row.push(Math.max(0.02, rate));
+      }
+      seedRates.push(row);
+    }
+  }
+  function newState() {
+    return { slot: 0, r: seedRates[0].slice(), cum: [0, 0, 0, 0, 0], avg: [0.5, 0.5, 0.5, 0.5, 0.5], delay: [0, 0, 0, 0, 0], nextRR: 0, lastPick: -1, picks: [0, 0, 0, 0, 0], hist: [] };
+  }
+  function resetAll() {
+    makeRates();
+    states = {};
+    Object.keys(ALGOS).forEach(function (k) { states[k] = newState(); });
+    stopPlay();
+    render();
+  }
+  function choose(st, a) {
+    var pri = [];
+    for (var u = 0; u < K; u++) pri.push(ALGOS[a].pri(u, st));
+    var best = 0;
+    // tie-breaking for fairness: rotate among equal priorities
+    var eps = 1e-9;
+    for (var u2 = 1; u2 < K; u2++) if (pri[u2] > pri[best] + eps) best = u2;
+    // random-ish tie break using pick counts for RR/fair
+    if (a === 'rr') best = st.nextRR % K;
+    if (a === 'fair') {
+      best = 0;
+      for (var u3 = 1; u3 < K; u3++) if (st.cum[u3] < st.cum[best] - 1e-9) best = u3;
+    }
+    return { best: best, pri: pri };
+  }
+  function runSlot() {
+    var st = states[algo];
+    if (st.slot >= MAXSLOT) return false;
+    var pick = choose(st, algo);
+    var b = pick.best;
+    var rate = st.r[b];
+    st.cum[b] += rate;
+    st.picks[b]++;
+    st.avg[b] = st.avg[b] === 0.5 && st.cum[b] === rate ? rate : 0.75 * st.avg[b] + 0.25 * st.r[b];
+    for (var u = 0; u < K; u++) {
+      if (u === b) st.delay[u] = 0; else st.delay[u]++;
+    }
+    st.nextRR = (b + 1) % K;
+    st.lastPick = b;
+    st.slot++;
+    if (st.slot < MAXSLOT) st.r = seedRates[st.slot].slice();
+    return true;
+  }
+  var timer = 0;
+  function stopPlay() { if (timer) { clearInterval(timer); timer = 0; } }
+  function togglePlay() {
+    if (timer) { stopPlay(); renderCtrl(); return; }
+    if (states[algo].slot >= MAXSLOT) states[algo] = newState();
+    timer = setInterval(function () {
+      if (!runSlot()) { stopPlay(); }
+      render();
+    }, 750);
+    renderCtrl();
+  }
+
+  function drawRate(st, pick) {
+    var o = D.cvs($('#cvRate')), c = o.c, w = o.w, h = o.h;
+    var padL = 38, padR = 12, padT = 28, padB = 26;
+    var maxR = Math.max.apply(null, st.r.concat([1]));
+    D.line(c, [[padL, h - padB], [w - padR, h - padB]], D.css('--line2'), 1);
+    D.line(c, [[padL, padT], [padL, h - padB]], D.css('--line2'), 1);
+    D.text(c, 'b/s/Hz', padL - 4, 12, D.css('--faint'), '10px ' + D.css('--mono'), 'right');
+    var bw = (w - padL - padR) / K;
+    for (var u = 0; u < K; u++) {
+      var x = padL + u * bw + bw * 0.18, bw2 = bw * 0.64;
+      var bh = (st.r[u] / maxR) * (h - padT - padB);
+      var isPick = u === pick;
+      c.save();
+      c.fillStyle = D.css(COLORS[u]);
+      c.globalAlpha = st.lastPick === -1 ? 0.75 : (isPick ? 0.95 : 0.25);
+      c.beginPath(); c.roundRect(x, h - padB - bh, bw2, bh, 4); c.fill();
+      c.restore();
+      if (isPick) {
+        c.save(); c.strokeStyle = D.css('--accent'); c.lineWidth = 2;
+        c.beginPath(); c.roundRect(x - 2, h - padB - bh - 2, bw2 + 4, bh + 4, 5); c.stroke(); c.restore();
+      }
+      D.text(c, st.r[u].toFixed(1), padL + (u + 0.5) * bw, h - padB - bh - 9, isPick ? D.css('--accent') : D.css('--muted'), '600 10.5px ' + D.css('--mono'), 'center');
+      D.text(c, 'U' + (u + 1), padL + (u + 0.5) * bw, h - padB + 12, D.css('--faint'), '10.5px ' + D.css('--mono'), 'center');
+    }
+    D.text(c, '时隙 ' + Math.min(st.slot + 1, MAXSLOT) + ' 的瞬时速率' + (st.lastPick >= 0 ? ' (上时隙选中 U' + (st.lastPick + 1) + ')' : ''), padL + 4, 12, D.css('--muted'), '11px ' + D.css('--font'), 'left');
+  }
+  function drawCum(st) {
+    var o = D.cvs($('#cvCum')), c = o.c, w = o.w, h = o.h;
+    var padL = 38, padR = 12, padT = 28, padB = 26;
+    var maxC = Math.max.apply(null, st.cum.concat([1]));
+    D.line(c, [[padL, h - padB], [w - padR, h - padB]], D.css('--line2'), 1);
+    D.line(c, [[padL, padT], [padL, h - padB]], D.css('--line2'), 1);
+    D.text(c, '累计速率', padL - 4, 12, D.css('--faint'), '10px ' + D.css('--font'), 'right');
+    var bw = (w - padL - padR) / K;
+    for (var u = 0; u < K; u++) {
+      var x = padL + u * bw + bw * 0.18, bw2 = bw * 0.64;
+      var bh = (st.cum[u] / maxC) * (h - padT - padB);
+      c.save(); c.fillStyle = D.css(COLORS[u]); c.globalAlpha = 0.8;
+      c.beginPath(); c.roundRect(x, h - padB - bh, bw2, bh, 4); c.fill(); c.restore();
+      D.text(c, st.cum[u].toFixed(1), padL + (u + 0.5) * bw, h - padB - bh - 9, D.css('--muted'), '600 10px ' + D.css('--mono'), 'center');
+      D.text(c, 'U' + (u + 1) + ' ×' + st.picks[u], padL + (u + 0.5) * bw, h - padB + 12, D.css('--faint'), '10px ' + D.css('--mono'), 'center');
+    }
+    D.text(c, '运行 ' + st.slot + ' / ' + MAXSLOT + ' 时隙', padL + 4, 12, D.css('--muted'), '11px ' + D.css('--font'), 'left');
+  }
+
+  function jain(st) {
+    var s = 0, s2 = 0;
+    st.cum.forEach(function (v) { s += v; s2 += v * v; });
+    return s2 > 1e-12 ? (s * s) / (K * s2) : 1;
+  }
+
+  function render() {
+    var st = states[algo];
+    var pickInfo = choose(st, algo);
+    drawRate(st, pickInfo.best);
+    drawCum(st);
+    var total = st.cum.reduce(function (a, b) { return a + b; }, 0);
+    var J = jain(st);
+    $('#statPill').textContent = '总和 ' + total.toFixed(1) + ' · 公平 ' + J.toFixed(3);
+    $('#slotLabel').textContent = '时隙 ' + Math.min(st.slot + 1, MAXSLOT) + ' · 选中用户 ' + (pickInfo.best + 1);
+    var rows = '<tr><th>用户</th><th>平均信道</th><th>瞬时 \\(r_i\\)</th><th>平均 \\(R_i\\)</th><th>时延 \\(D_i\\)</th><th>累计 \\(T_i\\)</th><th>优先级</th></tr>';
+    for (var u = 0; u < K; u++) {
+      var chosen = u === pickInfo.best;
+      var pri = pickInfo.pri[u];
+      rows += '<tr' + (chosen ? ' style="background:var(--hl);font-weight:600"' : '') + '><td style="color:' + D.css(COLORS[u]) + '">' + USERS[u] + (chosen ? ' ★' : '') + '</td><td>' + MEAN_DB[u] + ' dB</td><td>' + st.r[u].toFixed(2) + '</td><td>' + st.avg[u].toFixed(2) + '</td><td>' + st.delay[u] + '</td><td>' + st.cum[u].toFixed(2) + '</td><td>' + (algo === 'rr' ? (chosen ? '轮到' : '—') : pri.toFixed(2)) + '</td></tr>';
+    }
+    $('#priTbl').innerHTML = rows;
+    var a = ALGOS[algo];
+    $('#algoNote').innerHTML = '<p><b>' + a.name + '</b> · ' + a.formula + '</p><p>' + a.text + '</p>' +
+      '<p class="muted">Jain 公平指数 \\(J = \\dfrac{(\\sum_i T_i)^2}{K\\sum_i T_i^2}\\): 越接近 1 越公平; 总和吞吐量反映资源利用率.</p>';
+    renderCtrl();
+    D.fit();
+  }
+  function renderCtrl() {
+    var st = states[algo];
+    var ctl = $('#ctl');
+    ctl.querySelector('[data-a="step"]').disabled = st.slot >= MAXSLOT;
+    ctl.querySelector('[data-a="play"]').textContent = timer ? '❚❚ 暂停' : '▶ 自动播放';
+    ctl.querySelector('[data-a="play"]').disabled = st.slot >= MAXSLOT && !timer;
+    $('#hint').textContent = '当前: ' + ALGOS[algo].name + ' · 已运行 ' + st.slot + ' / ' + MAXSLOT + ' 时隙';
+  }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    algo = b.dataset.a;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    stopPlay(); render();
+  };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.dataset.a;
+    if (a === 'step') { stopPlay(); if (runSlot()) render(); }
+    else if (a === 'play') togglePlay();
+    else if (a === 'reset') { states[algo] = newState(); stopPlay(); render(); }
+    else if (a === 'newch') { seed = (seed * 733 + 29) % 100000; resetAll(); }
+  };
+  document.addEventListener('themechange', render);
+  addEventListener('resize', render);
+
+  resetAll();
+})();
+
+</script>
+</body>
+</html>

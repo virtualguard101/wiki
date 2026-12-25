@@ -138,6 +138,11 @@ $$
 | 最大比合并 | 同相并按幅度/信噪比加权 | 各支路信噪比之和, 最优 | 最高 |
 | 等增益合并 | 只同相, 等幅相加 | 介于选择合并与最大比合并之间 | 中等 |
 
+<iframe src="../assets/mimo-tech/diversity-combining.html"
+        title="分集接收合并方法演示"
+        style="width:100%;height:740px;border:0;">
+</iframe>
+
 ## 空时编码技术
 
 空时编码(STC, Space Time Coding)建立在 20 世纪 80 年代天线分集对无线通信容量重要性的研究基础上, 是在不同天线发送的信号中同时利用空间和时间相关性的一种信道编码与信号处理技术.
@@ -223,6 +228,11 @@ Tarokh 等把 Alamouti 方案推广到多个发射天线, 利用广义正交设�
 - **酉空时码(USTC, Unitary Space-Time Code)**: 发送码块为酉矩阵, 接收端在未知信道状态的情况下进行最大似然译码.
 
 - **差分空时码(DSTC, Differential Space-Time Code)**: 借鉴差分相移键控(DPSK)思想, 通过比较相邻符号的相位差来译码, 接收端可用非相干检测, 无需精确信道估计.
+
+<iframe src="../assets/mimo-tech/space-time-coding.html"
+        title="空时分组码与空时网格码演示"
+        style="width:100%;height:800px;border:0;">
+</iframe>
 
 ## 空间复用技术
 

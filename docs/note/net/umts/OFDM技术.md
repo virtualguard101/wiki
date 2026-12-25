@@ -105,6 +105,11 @@ MIMO 与 OFDM 的结合是现代宽带无线系统的基本框架:
 
 两者的互补性在于: OFDM 解决宽带多径信道问题, MIMO 利用多径的空间自由度提高容量. 代价是同步误差, 信道估计误差和 PAPR 等问题会在多天线多载波系统中同时出现. 相关细节见 [MIMO多天线技术](MIMO多天线技术.md#MIMO概述).
 
+<iframe src="../assets/ofdm-tech/ofdm-basic.html"
+        title="OFDM 与 MIMO-OFDM 基本原理演示"
+        style="width:100%;height:800px;border:0;">
+</iframe>
+
 ## OFDM的IFFT实现
 
 OFDM 调制信号的数学表达式为:
@@ -208,6 +213,11 @@ $$
 - **最小均方误差(MMSE)算法**: 在 LS 基础上考虑信道统计特性和噪声方差, 使均方误差 $\mathrm{MSE} = \mathrm{E}[(H - \hat{H})^H (H - \hat{H})]$ 最小. MMSE 估计精度高于 LS, 但需要知道信道自相关矩阵和噪声方差, 并且需要矩阵求逆, 计算量大, 对硬件要求较高. 实际中常用平均功率代替瞬时功率等方式降低复杂度.
 
 得到导频处估计后, 还需要在频域/时域进行插值(如线性插值, 变换域插值等)来获得数据子载波上的信道响应.
+
+<iframe src="../assets/ofdm-tech/pilot-channel-estimation.html"
+        title="基于导频的信道估计框架演示"
+        style="width:100%;height:780px;border:0;">
+</iframe>
 
 ### 信道盲估计方法
 

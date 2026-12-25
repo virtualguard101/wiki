@@ -167,6 +167,11 @@ LTE 定义的下行物理信道包括:
 
     - PDCCH, PCFICH, PHICH 不携带来自上层的数据, 没有映射到传输信道, 只用于物理层控制/HARQ 相关信息的传输.
 
+<iframe src="../assets/lte-phi/channel-mapping.html"
+        title="LTE 上下行物理信道及信道映射关系演示"
+        style="width:100%;height:740px;border:0;">
+</iframe>
+
 ## 帧结构
 
 在物理层规范中, 除非特殊说明, 各种域的时域大小都表示为时间单位 $T_s$ 的倍数, 其中:

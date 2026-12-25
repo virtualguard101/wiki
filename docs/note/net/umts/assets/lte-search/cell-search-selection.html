@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小区搜索流程与小区选择</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.pipeline { display: flex; flex-wrap: wrap; align-items: stretch; gap: 6px; }
+.pstep { flex: 1 1 100px; min-width: 96px; background: var(--card); border: 1px solid var(--line2); border-radius: 9px; padding: 7px 8px; cursor: pointer; transition: border-color .15s, background .15s, opacity .15s; }
+.pstep b { display: block; font-size: 12px; }
+.pstep small { display: block; font-size: 10px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.pstep .num { font: 600 9.5px var(--mono); color: var(--faint); }
+.pstep.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.pstep.on .num { color: var(--accent); }
+.pstep.done { border-color: color-mix(in srgb, var(--green) 50%, var(--line2)); }
+.pstep.done .num { color: var(--green); }
+.arrow { display: flex; align-items: center; color: var(--faint); font-size: 13px; }
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.readout { display: grid; gap: 4px; font-size: 12px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+.readout .row.hide { display: none; }
+.pci-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 13px var(--mono); color: var(--muted); }
+.pci-box .chipv { padding: 3px 9px; border-radius: 7px; background: var(--card); border: 1px solid var(--line2); color: var(--text); }
+.pci-box .chipv.acc { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.sliders { display: grid; gap: 5px; }
+.sl-row { display: grid; grid-template-columns: 148px 1fr 60px; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.sl-row b { font-family: var(--mono); font-size: 11.5px; color: var(--accent); text-align: right; }
+.formula { font: 12px/1.85 var(--mono); color: var(--muted); }
+.formula .line { padding: 4px 7px; border-radius: 7px; background: var(--sub); border: 1px solid var(--line); margin-bottom: 5px; overflow-x: auto; }
+.formula .line b { color: var(--text); }
+.res-bars { margin-top: 8px; display: grid; gap: 7px; }
+.res-row { display: grid; grid-template-columns: 82px 1fr 70px; gap: 8px; align-items: center; font-size: 12px; }
+.res-track { height: 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); position: relative; overflow: hidden; }
+.res-pos { position: absolute; top: 0; bottom: 0; left: 50%; background: var(--green); opacity: .75; }
+.res-neg { position: absolute; top: 0; bottom: 0; right: 50%; background: var(--red); opacity: .75; }
+.res-zero { position: absolute; top: -2px; bottom: -2px; left: 50%; width: 1px; background: var(--line2); }
+.res-row b { font-family: var(--mono); font-size: 11.5px; text-align: right; }
+.checks { display: grid; gap: 6px; }
+.chk { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.chk input { accent-color: var(--accent); }
+.chk span.st { margin-left: auto; }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>LTE 小区搜索流程与小区选择 (S 准则)</h1>
+    <p class="lead">先按 PSS → SSS → CRS → PBCH(MIB) → PDSCH(SIB) 一步步取得时间/频率同步与小区信息; 再用 RSRP/RSRQ 测量值代入 S 准则, 判断终端能否驻留.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-t="search"><span class="dot"></span>小区搜索流程</button>
+      <button class="tab" data-t="sel"><span class="dot"></span>小区选择 S 准则</button>
+    </div>
+  </div>
+  <div class="body">
+    <div id="paneSearch">
+      <div class="pane">
+        <div class="pane-t"><b>搜索阶段</b><span class="faint">每步获得的信息逐步累积</span></div>
+        <div class="pipeline" id="pipeline"></div>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="pane">
+          <div class="pane-t"><b>当前阶段说明</b><span class="pill" id="stagePill"></span></div>
+          <div class="prose" id="stageBox"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-t"><b>已获得的系统信息</b><span class="faint" id="cellTag"></span></div>
+          <div class="readout" id="infoBox"></div>
+        </div>
+      </div>
+      <div class="pane" style="margin-top:12px">
+        <div class="pane-t"><b>PCI 计算</b><span class="faint">\(N_{\mathrm{ID}}^{\mathrm{cell}} = 3 N_{\mathrm{ID}}^{(1)} + N_{\mathrm{ID}}^{(2)}\), 共 504 个</span></div>
+        <div class="pci-box" id="pciBox"></div>
+      </div>
+    </div>
+
+    <div id="paneSel" style="display:none">
+      <div class="grid2">
+        <div class="pane">
+          <div class="pane-t"><b>测量与门限参数</b></div>
+          <div class="sliders" id="sliders"></div>
+          <div class="ctl" style="border:0;padding:8px 0 0">
+            <button class="btn" data-preset="good">预设: 信号良好</button>
+            <button class="btn" data-preset="edge">预设: 小区边缘</button>
+          </div>
+        </div>
+        <div class="pane">
+          <div class="pane-t"><b>S 准则计算</b><span class="pill" id="sPill"></span></div>
+          <div class="formula" id="sFormula"></div>
+          <div class="res-bars" id="sBars"></div>
+          <div class="prose" id="sNote" style="margin-top:8px"></div>
+        </div>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="pane">
+          <div class="pane-t"><b>驻留条件检查</b><span class="faint">四条必须同时满足</span></div>
+          <div class="checks" id="checks"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-t"><b>判定结果</b></div>
+          <div id="campBox" class="prose"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var tab = 'search';
+  // ---------- search ----------
+  var step = 0, seed = 42;
+  function derive() {
+    var r = D.rng(seed * 13 + 7);
+    var n2 = Math.floor(r() * 3), n1 = Math.floor(r() * 168);
+    var pci = 3 * n1 + n2;
+    var tdd = r() > 0.5;
+    var bw = [1.4, 3, 5, 10, 15, 20][Math.floor(r() * 6)];
+    var cp = r() > 0.5 ? '普通 CP' : '扩展 CP';
+    return { n2: n2, n1: n1, pci: pci, tdd: tdd ? 'TDD' : 'FDD', bw: bw, cp: cp, sfnHigh: Math.floor(r() * 256), ant: [1, 2, 4][Math.floor(r() * 3)], phich: Math.floor(r() * 4) };
+  }
+  var CELL;
+  function newCell() { seed = (seed * 733 + 17) % 100000; CELL = derive(); }
+
+  var STAGES = [
+    { title: 'PSS (主同步信号)', sub: '符号定时 / 5ms / N_ID(2)',
+      info: ['OFDM 符号定时', '5 ms 半帧定时', 'N_ID(2)'],
+      text: '<b>PSS</b> 使用频域 Zadoff-Chu (ZC) 序列, 位于系统带宽中心 6 个 RB 内, 每 5 ms 出现一次. 终端用 3 个候选根序号 (25/29/34) 与接收信号相关, 出现相关峰即判定 \\(N_{\\mathrm{ID}}^{(2)}\\) (0, 1, 2), 同时得到 <b>OFDM 符号定时</b> 与 <b>5 ms 半帧定时</b>.',
+      key: 'PSS 先把 504 个候选小区缩小到 168 个组, 同时给出 SSS 的位置.' },
+    { title: 'SSS (辅同步信号)', sub: '帧定时 / N_ID(1) / CP / FDD-TDD',
+      info: ['10 ms 无线帧定时', 'N_ID(1)', 'CP 长度', 'FDD / TDD'],
+      text: '已知 PSS 位置后检测 <b>SSS</b>. SSS 由 m 序列循环移位与扰码组合生成, 168 种组合对应 \\(N_{\\mathrm{ID}}^{(1)}\\) (0~167). 一个无线帧中两个 SSS 序列不同, 可区分半帧得到 <b>10 ms 帧定时</b>; 结合 PSS/SSS 相对位置还能确定 <b>CP 长度</b> 与 <b>FDD/TDD 模式</b>.',
+      key: '至此得到完整物理小区标识 \\(\\mathrm{PCI} = 3 N_{\\mathrm{ID}}^{(1)} + N_{\\mathrm{ID}}^{(2)}\\).' },
+    { title: 'CRS (小区参考信号)', sub: '精确同步 / 信道估计 / RSRP',
+      info: ['更精确时间与频率同步', '信道估计', 'RSRP / RSRQ 测量'],
+      text: '知道 PCI 后终端就能推出 <b>CRS (Cell-specific Reference Signal)</b> 的时频位置和序列. 用 CRS 做更精确的时间/频率同步和信道估计, 并测量 <b>RSRP / RSRQ</b> (新小区识别时只需测量参考信号质量, 不必解码 PBCH).',
+      key: 'CRS 是后续解调 PBCH/PDSCH 的基础.' },
+    { title: 'PBCH (MIB)', sub: '带宽 / SFN / PHICH / 天线端口',
+      info: ['下行系统带宽', 'SFN 高位 (8 bit)', 'PHICH 配置', '发射天线端口数'],
+      text: '终端在中心 72 个子载波上解码 <b>PBCH</b> 取得 <b>MIB (主信息块)</b>: 下行系统带宽 (4 bit 指示), PHICH 配置, 系统帧号 SFN 的高 8 位 (最低 2 位由 PBCH 40 ms 定时得到), 以及小区发射天线端口数 (通过 CRC 加扰/盲检测). PBCH 使用 QPSK, 1/3 截尾卷积码, 40 ms TTI.',
+      key: 'MIB 是终端读取其余系统信息 (SIB) 的入口.' },
+    { title: 'PDSCH (SIB)', sub: 'PLMN / 接入限制 / 随机接入参数',
+      info: ['PLMN 标识', '小区接入限制', 'TDD 上下行配比', '随机接入参数'],
+      text: '最后终端按 MIB 指示的带宽解调 <b>PDSCH</b>, 读取 <b>SIB</b> (系统信息块): SIB1 给运营商/PLMN、小区接入限制、TDD 配比与其余 SIB 调度; SIB2 给随机接入参数、上行带宽与功率控制等. 至此终端获得接入所需全部系统信息, 可进一步发起小区选择/随机接入.',
+      key: '初始同步要解 PSS, SSS, PBCH 以及 PDSCH 上的 SIB; 新小区识别只需要同步 + 参考信号测量.' }
+  ];
+  function renderSearch() {
+    var pipe = '';
+    STAGES.forEach(function (s, k) {
+      if (k) pipe += '<span class="arrow">→</span>';
+      pipe += '<div class="pstep' + (k === step ? ' on' : k < step ? ' done' : '') + '" data-k="' + k + '"><div class="num">' + (k + 1) + '</div><b>' + s.title + '</b><small>' + s.sub + '</small></div>';
+    });
+    $('#pipeline').innerHTML = pipe;
+    var st = STAGES[step];
+    $('#stagePill').textContent = '阶段 ' + (step + 1) + ' / 5';
+    $('#stageBox').innerHTML = '<h2 style="margin:0 0 4px;font-size:14px">' + st.title + '</h2><p>' + st.text + '</p><div class="key"><b>要点</b>' + st.key + '</div>';
+    // info rows
+    var rows = [
+      ['OFDM 符号定时', 0, '✓ 来自 PSS'],
+      ['5 ms 半帧定时', 0, '✓ 来自 PSS'],
+      ['\\(N_{\\mathrm{ID}}^{(2)} \\in \\{0,1,2\\}\\)', 0, CELL.n2],
+      ['SSS 位置', 0, '由 PSS 给出'],
+      ['10 ms 帧定时', 1, '✓ 来自 SSS'],
+      ['\\(N_{\\mathrm{ID}}^{(1)} \\in \\{0,\\dots,167\\}\\)', 1, CELL.n1],
+      ['CP 长度', 1, CELL.cp],
+      ['双工模式', 1, CELL.tdd],
+      ['\\(\\mathrm{PCI} = 3 N_{\\mathrm{ID}}^{(1)} + N_{\\mathrm{ID}}^{(2)}\\)', 1, CELL.pci],
+      ['精确同步 / 信道估计', 2, '✓ 来自 CRS'],
+      ['RSRP / RSRQ', 2, '可测量'],
+      ['系统带宽', 3, CELL.bw + ' MHz'],
+      ['SFN 高位 (8 bit)', 3, CELL.sfnHigh],
+      ['PHICH 配置', 3, '配置 ' + CELL.phich],
+      ['天线端口数', 3, CELL.ant + ' 端口'],
+      ['PLMN / 接入限制 / 随机接入参数', 4, '来自 SIB']
+    ];
+    var html = '';
+    rows.forEach(function (r) {
+      var show = r[1] <= step;
+      html += '<div class="row' + (show ? '' : ' hide') + '"><span>' + r[0] + '</span><b>' + r[2] + '</b></div>';
+    });
+    $('#infoBox').innerHTML = html;
+    $('#cellTag').textContent = '模拟小区: PCI ' + CELL.pci + ' (' + (CELL.tdd === 'TDD' ? 'TDD' : 'FDD') + ', ' + CELL.bw + ' MHz)';
+    // PCI box reveals at step>=1
+    if (step >= 1) {
+      $('#pciBox').innerHTML = '<span>\\(N_{\\mathrm{ID}}^{\\mathrm{cell}} = 3 \\times\\)</span><span class="chipv">' + CELL.n1 + '</span><span>\\(+\\)</span><span class="chipv">' + CELL.n2 + '</span><span>\\(=\\)</span><span class="chipv acc">' + CELL.pci + '</span><span class="muted">(504 个 PCI, 168 组 × 3)</span>';
+    } else {
+      $('#pciBox').innerHTML = '<span class="muted">等待 SSS 后得到 \\(N_{\\mathrm{ID}}^{(1)}\\), 与 PSS 的 \\(N_{\\mathrm{ID}}^{(2)}\\) 合成 PCI.</span>';
+    }
+    $('#narr').innerHTML = '<div class="meta"><span>小区搜索</span><span class="badge">第 ' + (step + 1) + ' / 5 步</span></div>' +
+      '<h2>' + st.title + '</h2><p>' + st.text + '</p><div class="key"><b>要点</b>' + st.key + '</div>';
+    $('#ctl').innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button><button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<div class="dots">' + STAGES.map(function (_, k) { return '<button data-i="' + k + '"' + (k === step ? ' class="on"' : k < step ? ' class="done"' : '') + '></button>'; }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button><button class="btn" data-a="newcell">↻ 换一个小区</button><span class="hint"><kbd>←</kbd><kbd>→</kbd>切换步骤</span>';
+    $('#ctl').querySelector('[data-a="prev"]').disabled = step === 0;
+    $('#ctl').querySelector('[data-a="next"]').disabled = step === STAGES.length - 1;
+    D.fit();
+  }
+
+  // ---------- cell selection ----------
+  var PAR = {
+    qrxmeas: -95, qrxmin: -110, qrxminoff: 0, pcomp: 0, qofftemp: 0,
+    qqualmeas: -10, qqualmin: -12, qqualminoff: 0,
+    plmn: true, notForbidden: true, notBarred: true
+  };
+  var SLIDERS = [
+    ['qrxmeas', '\\(Q_{\\mathrm{rxlevmeas}}\\) (RSRP)', -140, -40, 1, 'dBm'],
+    ['qrxmin', '\\(Q_{\\mathrm{rxlevmin}}\\)', -140, -60, 1, 'dBm'],
+    ['qrxminoff', '\\(Q_{\\mathrm{rxlevminoffset}}\\)', 0, 10, 1, 'dB'],
+    ['pcomp', '\\(P_{\\mathrm{compensation}}\\)', 0, 10, 1, 'dB'],
+    ['qofftemp', '\\(Q_{\\mathrm{offsettemp}}\\)', 0, 10, 1, 'dB'],
+    ['qqualmeas', '\\(Q_{\\mathrm{qualmeas}}\\) (RSRQ)', -20, 0, 1, 'dB'],
+    ['qqualmin', '\\(Q_{\\mathrm{qualmin}}\\)', -20, -3, 1, 'dB'],
+    ['qqualminoff', '\\(Q_{\\mathrm{qualminoffset}}\\)', 0, 10, 1, 'dB']
+  ];
+  function renderSliders() {
+    var html = '<div class="sl-row"><span>参数</span><span class="faint">拖动滑块</span><span class="faint" style="text-align:right">值</span></div>';
+    SLIDERS.forEach(function (s) {
+      html += '<div class="sl-row"><span>' + s[1] + '</span><input type="range" data-p="' + s[0] + '" min="' + s[2] + '" max="' + s[3] + '" step="' + s[4] + '" value="' + PAR[s[0]] + '"><b id="v-' + s[0] + '">' + PAR[s[0]] + ' ' + s[5] + '</b></div>';
+    });
+    $('#sliders').innerHTML = html;
+  }
+  function calcS() {
+    var Srx = PAR.qrxmeas - (PAR.qrxmin + PAR.qrxminoff) - PAR.pcomp - PAR.qofftemp;
+    var Squ = PAR.qqualmeas - (PAR.qqualmin + PAR.qqualminoff) - PAR.qofftemp;
+    return { Srx: Srx, Squ: Squ, ok: Srx > 0 && Squ > 0 };
+  }
+  function barRow(label, val, maxAbs) {
+    var mag = D.clamp(Math.abs(val) / maxAbs, 0, 1) * 50;
+    var side = val >= 0
+      ? '<div class="res-pos" style="width:' + mag + '%;left:50%"></div>'
+      : '<div class="res-neg" style="width:' + mag + '%;right:50%"></div>';
+    return '<div class="res-row"><span>' + label + '</span><div class="res-track">' + side + '<div class="res-zero"></div></div><b style="color:' + (val > 0 ? D.css('--green') : D.css('--red')) + '">' + (val > 0 ? '+' : '') + val.toFixed(1) + ' dB</b></div>';
+  }
+  function renderSel() {
+    var R = calcS();
+    $('#sFormula').innerHTML =
+      '<div class="line"><b>\\(S_{\\mathrm{rxlev}}\\)</b> \\(= Q_{\\mathrm{rxlevmeas}} - (Q_{\\mathrm{rxlevmin}} + Q_{\\mathrm{rxlevminoffset}}) - P_{\\mathrm{compensation}} - Q_{\\mathrm{offsettemp}}\\)<br><span class="mono">= ' +
+      PAR.qrxmeas + ' − (' + PAR.qrxmin + ' + ' + PAR.qrxminoff + ') − ' + PAR.pcomp + ' − ' + PAR.qofftemp + ' = <b>' + R.Srx.toFixed(1) + '</b></span> ' + (R.Srx > 0 ? '&gt; 0 ✓' : '≤ 0 ✗') + '</div>' +
+      '<div class="line"><b>\\(S_{\\mathrm{qual}}\\)</b> \\(= Q_{\\mathrm{qualmeas}} - (Q_{\\mathrm{qualmin}} + Q_{\\mathrm{qualminoffset}}) - Q_{\\mathrm{offsettemp}}\\)<br><span class="mono">= ' +
+      PAR.qqualmeas + ' − (' + PAR.qqualmin + ' + ' + PAR.qqualminoff + ') − ' + PAR.qofftemp + ' = <b>' + R.Squ.toFixed(1) + '</b></span> ' + (R.Squ > 0 ? '&gt; 0 ✓' : '≤ 0 ✗') + '</div>';
+    $('#sBars').innerHTML = barRow('\\(S_{\\mathrm{rxlev}}\\)', R.Srx, 40) + barRow('\\(S_{\\mathrm{qual}}\\)', R.Squ, 25);
+    var pill = $('#sPill');
+    pill.className = 'pill ' + (R.ok ? 'ok' : 'bad');
+    pill.textContent = R.ok ? 'S 准则满足 ✓' : 'S 准则不满足 ✗';
+    $('#sNote').innerHTML = '<p><b>\\(S_{\\mathrm{rxlev}}\\)</b> 综合下行接收功率与终端上行补偿 \\(P_{\\mathrm{compensation}} = \\max(P_{\\mathrm{emax}} - P_{\\mathrm{PowerClass}}, 0)\\); <b>\\(S_{\\mathrm{qual}}\\)</b> 使用 RSRQ, 同时反映信号与干扰/噪声, 通常比单纯 RSRP 更能反映实际服务水平.</p>' +
+      '<p>只有 <b>\\(S_{\\mathrm{rxlev}} > 0\\) 且 \\(S_{\\mathrm{qual}} > 0\\)</b> 时才可能作为选择/重选目标.</p>';
+    // checks
+    var checks = [
+      ['plmn', '小区属于所选 PLMN 或 NAS 提供的允许 PLMN'],
+      ['notForbidden', '不在被禁止的漫游跟踪区域'],
+      ['notBarred', '小区未被禁止接入'],
+      [null, '满足 S 准则 (\\(S_{\\mathrm{rxlev}} > 0\\) 且 \\(S_{\\mathrm{qual}} > 0\\))', R.ok]
+    ];
+    var html = '';
+    checks.forEach(function (c) {
+      var checked = c[0] ? PAR[c[0]] : R.ok;
+      html += '<label class="chk">' + (c[0] ? '<input type="checkbox" data-c="' + c[0] + '"' + (PAR[c[0]] ? ' checked' : '') + '>' : '<span style="width:13px"></span>') +
+        '<span>' + c[1] + '</span><span class="st">' + (checked ? '<span class="pill ok">✓</span>' : '<span class="pill bad">✗</span>') + '</span></label>';
+    });
+    $('#checks').innerHTML = html;
+    var can = PAR.plmn && PAR.notForbidden && PAR.notBarred && R.ok;
+    var reasons = [];
+    if (!PAR.plmn) reasons.push('不属于允许的 PLMN');
+    if (!PAR.notForbidden) reasons.push('位于禁止的跟踪区域');
+    if (!PAR.notBarred) reasons.push('小区被禁止接入');
+    if (!R.ok) reasons.push('不满足 S 准则 (' + (R.Srx <= 0 ? '\\(S_{\\mathrm{rxlev}}\\) = ' + R.Srx.toFixed(1) : '') + (R.Srx <= 0 && R.Squ <= 0 ? ', ' : '') + (R.Squ <= 0 ? '\\(S_{\\mathrm{qual}}\\) = ' + R.Squ.toFixed(1) : '') + ')');
+    $('#campBox').innerHTML = can
+      ? '<p><span class="pill ok" style="font-size:13px">✓ 可以驻留该小区</span></p><p>四条驻留条件全部满足: 小区属于允许 PLMN、不在禁止漫游跟踪区、未被禁止接入, 且 \\(S_{\\mathrm{rxlev}}\\) 与 \\(S_{\\mathrm{qual}}\\) 均大于 0.</p><p class="muted">驻留后终端还会定期测量当前小区与邻区, 必要时执行小区重选.</p>'
+      : '<p><span class="pill bad" style="font-size:13px">✗ 不能驻留该小区</span></p><p>未满足的条件: ' + reasons.join('; ') + '.</p><p class="muted">请调整参数或勾选条件.</p>';
+    $('#narr').innerHTML = '<div class="meta"><span>小区选择</span><span class="badge">S 准则</span></div>' +
+      '<h2>S 准则与驻留条件</h2><p>S 准则用 RSRP (\\(S_{\\mathrm{rxlev}}\\)) 与 RSRQ (\\(S_{\\mathrm{qual}}\\)) 判断小区能否提供正常驻留服务水平; 驻留还需满足 PLMN、跟踪区、接入禁止等条件. 物理层接收 SIB1 后上报 RRC, 由 RRC 完成 \\(S_{\\mathrm{rxlev}}\\) 计算和条件判断.</p>' +
+      '<div class="key"><b>要点</b>初始小区选择先在支持的中心频点扫描, 每个载波只搜索信号最强且满足 S 准则的小区驻留; 基于存储信息的选择优先使用上次保存的频点.</div>';
+    $('#ctl').innerHTML = '';
+    D.fit();
+  }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    tab = b.dataset.t;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    $('#paneSearch').style.display = tab === 'search' ? '' : 'none';
+    $('#paneSel').style.display = tab === 'sel' ? '' : 'none';
+    if (tab === 'search') renderSearch(); else renderSel();
+  };
+  $('#pipeline').onclick = function (e) {
+    var p = e.target.closest('.pstep'); if (!p) return;
+    step = +p.dataset.k; renderSearch();
+  };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i != null) step = +b.dataset.i;
+    else if (b.dataset.a === 'prev') step = Math.max(0, step - 1);
+    else if (b.dataset.a === 'next') step = Math.min(STAGES.length - 1, step + 1);
+    else if (b.dataset.a === 'reset') step = 0;
+    else if (b.dataset.a === 'newcell') { newCell(); step = 0; }
+    renderSearch();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (tab !== 'search' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    step = D.clamp(step + (e.key === 'ArrowRight' ? 1 : -1), 0, STAGES.length - 1);
+    renderSearch();
+  });
+  var renderSelRaf = D.raf(renderSel);
+  $('#sliders').addEventListener('input', function (e) {
+    var inp = e.target.closest('input[data-p]'); if (!inp) return;
+    var key = inp.dataset.p; PAR[key] = +inp.value;
+    var meta = SLIDERS.filter(function (s) { return s[0] === key; })[0];
+    $('#v-' + key).textContent = PAR[key] + ' ' + meta[5];
+    renderSelRaf();
+  });
+  $('#sliders').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-preset]'); if (!b) return;
+    if (b.dataset.preset === 'good') {
+      PAR.qrxmeas = -75; PAR.qrxmin = -110; PAR.qrxminoff = 0; PAR.pcomp = 0; PAR.qofftemp = 0; PAR.qqualmeas = -7; PAR.qqualmin = -12; PAR.qqualminoff = 0;
+    } else {
+      PAR.qrxmeas = -122; PAR.qrxmin = -110; PAR.qrxminoff = 0; PAR.pcomp = 4; PAR.qofftemp = 0; PAR.qqualmeas = -16; PAR.qqualmin = -12; PAR.qqualminoff = 0;
+    }
+    renderSliders(); renderSel();
+  });
+  $('#checks').addEventListener('change', function (e) {
+    var ch = e.target.closest('input[data-c]'); if (!ch) return;
+    PAR[ch.dataset.c] = ch.checked; renderSel();
+  });
+  document.addEventListener('themechange', function () { if (tab === 'search') renderSearch(); else renderSel(); });
+
+  newCell(); renderSearch(); renderSliders();
+})();
+
+</script>
+</body>
+</html>
