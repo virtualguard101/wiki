@@ -26,7 +26,6 @@ nav:
         - SCons: "note/tools/builder/SCons.md"
         - xmake: "note/tools/builder/xmake.md"
       - Containers:
-        - 容器技术: "note/tools/container/容器技术.md"
         - Docker: "note/tools/container/Docker.md"
         - Podman: "note/tools/container/Podman.md"
         - Incus: "note/tools/container/Incus.md"
@@ -265,6 +264,7 @@ nav:
           - "Process API": "note/os/virtualization/Process API.md"
       - Linux环境下的进程创建与进程通信: "note/os/Linux环境下的进程创建与进程通信.md"
       - 可执行文件: "note/os/可执行文件.md"
+      - 容器技术: "note/tools/container/容器技术.md"
     - 计算机网络:
       - 408考研大纲:
         - 计算机网络体系结构:
