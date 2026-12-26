@@ -19,12 +19,17 @@ nav:
         - ufw: "note/tools/linux/ufw.md"
         - Linux软件包管理: "note/tools/linux/Linux软件包管理.md"
         - Man pages: "note/tools/linux/Man pages.md"
-      - builder:
+      - Builders:
         - GNU Make: "note/tools/builder/GNU Make.md"
         - CMake: "note/tools/builder/CMake.md"
         - vcpkg: "note/tools/builder/vcpkg.md"
         - SCons: "note/tools/builder/SCons.md"
         - xmake: "note/tools/builder/xmake.md"
+      - Containers:
+        - 容器技术: "note/tools/container/容器技术.md"
+        - Docker: "note/tools/container/Docker.md"
+        - Podman: "note/tools/container/Podman.md"
+        - Incus: "note/tools/container/Incus.md"
       - Git: "note/tools/Git.md"
       - Just: "note/tools/Just.md"
       - Astral uv: "note/tools/Astral uv.md"
