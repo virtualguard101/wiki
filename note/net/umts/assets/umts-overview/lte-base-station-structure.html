@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LTE 基站内部逻辑结构</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.flow { display: grid; gap: 10px; }
+.chain { display: flex; flex-wrap: wrap; align-items: stretch; gap: 3px; }
+.mod { flex: 1 1 82px; min-width: 76px; padding: 7px 5px; border-radius: 9px; border: 1px solid var(--line2); background: var(--card); cursor: pointer; text-align: center; transition: border-color .15s, box-shadow .15s, opacity .15s; position: relative; }
+.mod b { display: block; font-size: 11.5px; color: var(--text); }
+.mod small { font-size: 10px; }
+.mod small { display: block; font-size: 10.5px; color: var(--muted); line-height: 1.4; margin-top: 2px; }
+.mod:hover { border-color: var(--accent); }
+.mod.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--hl); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.mod.seen { border-color: color-mix(in srgb, var(--accent) 45%, var(--line2)); }
+.mod .tag { position: absolute; top: -7px; left: 8px; font: 600 9.5px var(--mono); padding: 0 5px; border-radius: 4px; background: var(--accent); color: #fff; display: none; }
+[data-theme="dark"] .mod .tag { color: #14172a; }
+.mod.on .tag { display: block; }
+.arrow { display: flex; align-items: center; color: var(--faint); font-size: 12px; flex: 0 0 auto; }
+.side { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 2px; }
+.side .mod { flex: 0 1 auto; text-align: left; padding: 5px 9px; font-size: 12px; }
+.side .mod b { display: inline; font-size: 12px; }
+.side .mod small { display: inline; margin-left: 6px; }
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose b { color: var(--text); }
+.prose code { color: var(--cyan); }
+.prose ul { margin: 4px 0 0; padding-left: 18px; }
+.prose li { margin: 2px 0; }
+.prose .kv { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.dist { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
+@media (max-width: 680px) { .dist { grid-template-columns: 1fr 1fr; } }
+.dist .mod { min-height: 64px; display: flex; flex-direction: column; justify-content: center; }
+.dist .group { grid-column: span 1; border: 1px dashed var(--line2); border-radius: 10px; padding: 8px; display: grid; gap: 6px; }
+.dist .group.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.dist .group > b { font-size: 12px; color: var(--muted); text-align: center; }
+.cpri { display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11.5px; color: var(--cyan); border: 1px dashed color-mix(in srgb, var(--cyan) 50%, transparent); border-radius: 9px; padding: 6px; background: color-mix(in srgb, var(--cyan) 7%, var(--card)); }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>LTE 基站内部逻辑结构: 数据经过哪些模块?</h1>
+    <p class="lead">跟着下行 / 上行数据走一遍处理链. 点击任意模块可查看它的职责; 注意 CCM 在链路中出现两次 —— 它是基站内部的 IP 路由枢纽.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-t="dl"><span class="dot"></span>下行: S-GW → UE</button>
+      <button class="tab" data-t="ul"><span class="dot"></span>上行: UE → S-GW</button>
+      <button class="tab" data-t="dist"><span class="dot"></span>分布式基站</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>链路与模块</b><span class="legend" id="legend"></span></div>
+      <div id="flow"></div>
+    </div>
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>当前步骤</b><span class="pill" id="phase"></span></div>
+        <div id="stepBox" class="prose"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>模块卡片</b><span class="faint">点击上方模块切换</span></div>
+        <div id="detail" class="prose"></div>
+      </div>
+    </div>
+  </div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var MODS = {
+    epc:   { label: 'EPC / S-GW', sub: '核心网用户面', desc: '<b>EPC / S-GW(服务网关)</b>: 核心网侧用户面锚点. 下行把来自 IP 网络的分组经 <code>S1-U</code> 送给 eNB; 上行把 eNB 送来的分组转发到核心网. 它与 eNB 之间还通过 S1-MME 连接 MME(控制面).' },
+    ccm:   { label: 'CCM', sub: '核心控制 / IP 路由', desc: '<b>CCM(Core Control Module)</b>: 基站内部枢纽. 接收核心网 IP 分组并路由到 CEM; 把 CEM 的上行数据路由回 IP 网络; 连接相关扇区的 TRM; 连接 O&amp;M 与外部接口. 它只负责<b>分组路由与分发</b>, 不做调制解调.' },
+    cem:   { label: 'CEM', sub: '信道基本模块(基带)', desc: '<b>CEM(Channel Element Module)</b>: 基带处理核心. 可并行处理 N 个信道(流), 每条信道完成信道编码, 调制, OFDM 调制, 插入循环前缀; 上行完成去 CP, FFT, 解调. 它承载 LTE 物理层与 MAC 层的主要功能.' },
+    trm:   { label: 'TRM', sub: '收发无线模块', desc: '<b>TRM(Transceiver Radio Module)</b>: 中频与射频前端. 下行对基带信号过采样, 脉冲滤波成形, 限幅, 调制到载波 \\(f_i\\); 上行对天线信号放大, 滤波, ADC 采样. 一个 TRM 可管理一个或多个频率的扇区, 也称 Channelizer.' },
+    pa:    { label: 'PA / RF', sub: '功率放大与扇区射频', desc: '<b>RF / PA</b>: 每个扇区的射频部分, 包含功率放大器(PA)与天线接口, 支持分集或 MIMO. 有时多个扇区共享一个 PA.' },
+    ant:   { label: '天线', sub: '空口收发', desc: '<b>天线</b>: 完成电波与导行波转换. 下行把 PA 输出辐射到空口; 上行可来自多个分集天线, MIMO 或波束成形阵列.' },
+    ue:    { label: 'UE', sub: '终端', desc: '<b>UE(User Equipment)</b>: 用户终端, 通过空口与 eNB 通信.' },
+    om:    { label: 'O&amp;M', sub: '运营维护', desc: '<b>O&amp;M 模块</b>: 告警, GPS, 配置与运行维护功能. 通过 CCM 接入基站内部.' },
+    x2:    { label: 'X2', sub: 'eNB ↔ eNB', desc: '<b>X2 接口</b>: eNB 之间的逻辑接口, 用于切换资源准备, 负荷分担, 干扰协调与协作.' },
+    s1mme: { label: 'S1-MME', sub: 'eNB ↔ MME', desc: '<b>S1-MME</b>: eNB 到 MME 的控制面接口, 承载 RRC/NAS 等控制信令; 用户面 S1-U 终止于 S-GW.' },
+    bbu:   { label: 'BBU', sub: '基带单元', desc: '<b>BBU(Baseband Unit)</b>: 放在机房/机柜, 承担基带处理与主控. 对应教材逻辑模块 <b>CCM + CEM</b>. 常含基带处理板, 主控板, 电源和风扇.' },
+    rru:   { label: 'RRU / RRH', sub: '射频拉远单元', desc: '<b>RRU(Remote Radio Unit)</b>: 靠近天线安装, 含收发信机, PA, 双工滤波器, 电源与 CPRI 接口. 对应教材逻辑模块 <b>TRM + RF + PA</b>. 射频拉远减少馈线损耗.' },
+    cpri:  { label: 'CPRI 光纤', sub: 'BBU ↔ RRU', desc: '<b>CPRI(Common Public Radio Interface)</b>: BBU 与 RRU 之间的数字基带/射频光纤接口. 用光纤替代长馈线, 降低损耗与机房面积.' },
+    aau:   { label: 'AAU', sub: '有源天线单元', desc: '<b>AAU(Active Antenna Unit)</b>: 把 RRU 与天线集成在一起, 减少馈线连接损耗, 便于支持 Massive MIMO, 广泛用于 4G/5G 基站.' }
+  };
+
+  var DL_CHAIN = ['epc', 'ccm', 'cem', 'ccm', 'trm', 'pa', 'ant', 'ue'];
+  var UL_CHAIN = ['ue', 'ant', 'trm', 'ccm', 'cem', 'ccm', 'epc'];
+
+  var TABS = {
+    dl: {
+      chain: DL_CHAIN,
+      side: [['om', '运营维护'], ['x2', '邻 eNB'], ['s1mme', 'MME 控制面']],
+      steps: [
+        { title: '核心网分组进入 eNB', mods: ['epc', 'ccm'], phase: '1 / 6',
+          text: '来自核心网(<b>经服务网关 S-GW</b>)的 IP 分组通过 <code>S1-U</code> 到达基站, 首先进入 <b>CCM(核心控制模块)</b>. CCM 是基站的 IP 路由枢纽.',
+          key: '记住三条链: CCM 管路由, CEM 管基带, TRM/RF 管射频.' },
+        { title: 'CCM 按目的地转发给 CEM', mods: ['ccm', 'cem'], phase: '2 / 6',
+          text: 'CCM 查看分组应发往哪个扇区/信道, 把它转发给 <b>CEM(信道基本模块)</b>. CEM 可以并行处理 N 个信道(流), 每条信道承担不同类型的物理信道(导频, 公共信道, 专用信道等).',
+          key: 'CCM 只做转发; 真正的编码与调制发生在 CEM.' },
+        { title: 'CEM 完成基带处理', mods: ['cem'], phase: '3 / 6',
+          text: 'CEM 对每条信道依次完成<b>编码, 调制, OFDM 调制, 插入循环前缀(CP)</b> 等数字基带处理, 形成与扇区有关的基带信号.',
+          key: 'CEM 是 LTE 物理层和 MAC 层功能的主要承载模块.' },
+        { title: '基带信号交回 CCM 按扇区路由', mods: ['cem', 'ccm', 'trm'], phase: '4 / 6',
+          text: 'CEM 输出的与扇区有关的信号交回 <b>CCM(路由模块)</b>, 再由 CCM 连接到相关扇区的 <b>TRM(收发无线模块)</b>. 这也是 CCM 在链中出现第二次的原因: 它既是入口枢纽, 也是出口分发器.',
+          key: '注意: CCM → CEM → CCM → TRM, 基带进出都要经过 CCM.' },
+        { title: 'TRM 调制到载波 \\(f_i\\)', mods: ['trm', 'pa'], phase: '5 / 6',
+          text: '<b>TRM</b> 对基带信号进行过采样, 脉冲滤波成形, 限幅, 并调制到频率为 \\(f_i\\) 的载波上; 再交给射频部分.',
+          key: 'TRM 负责数模转换后的中频/射频载波处理.' },
+        { title: 'PA 放大, 天线发射', mods: ['pa', 'ant', 'ue'], phase: '6 / 6',
+          text: '信号经 <b>PA(功率放大器)</b> 放大后, 由相应扇区的<b>天线</b>发射到空口, 最终被 <b>UE</b> 接收.',
+          key: '下行完整链: S-GW → CCM → CEM → CCM → TRM → PA → 天线 → UE.' }
+      ]
+    },
+    ul: {
+      chain: UL_CHAIN,
+      side: [['om', '运营维护'], ['x2', '邻 eNB'], ['s1mme', 'MME 控制面']],
+      steps: [
+        { title: '天线接收上行信号', mods: ['ue', 'ant'], phase: '1 / 6',
+          text: 'UE 在空口发送上行信号. 扇区的 <b>天线</b>接收信号, 常常来自多个分集天线, MIMO 天线或波束成形阵列.',
+          key: '接收端可以有多个空间分支, 这与下行单条发射链不同.' },
+        { title: 'TRM 放大, 滤波, 采样', mods: ['ant', 'trm'], phase: '2 / 6',
+          text: '<b>TRM</b> 对天线接收信号进行放大(低噪放), 滤波, 并通过模/数转换器(ADC)转换成数字信号.',
+          key: '上行 TRM 的核心是 "放大 → 滤波 → 数字化".' },
+        { title: 'CCM 把数字信号路由到 CEM', mods: ['trm', 'ccm', 'cem'], phase: '3 / 6',
+          text: '数字化后的信号送到 <b>CCM</b>, 由 CCM 路由到对应的 <b>CEM</b> 进行基带处理.',
+          key: 'CCM 再次承担 "入口分发" 的角色.' },
+        { title: 'CEM 解调', mods: ['cem'], phase: '4 / 6',
+          text: '<b>CEM</b> 对每个信号进行解调, 包括<b>删除循环前缀, FFT</b>, 信道估计与均衡, 解调译码等.',
+          key: '与下行相反: 去掉 CP 后做 FFT, 把时域信号变换回频域子载波.' },
+        { title: 'CCM 送回 IP 网络', mods: ['cem', 'ccm', 'epc'], phase: '5 / 6',
+          text: '解调后的分组通过支持 IP 分组传输协议的 <b>CCM</b> 路由到 IP 网络/核心网. 上行完整链: 天线 → TRM → CCM → CEM → CCM → EPC.',
+          key: '上下行对称地经过 CCM 两次, 但信号处理方向相反.' }
+      ]
+    },
+    dist: {
+      dist: true,
+      steps: [
+        { title: '集中式基站: 逻辑模块在一个机柜里', mods: ['bbu', 'rru', 'ant'], phase: '1 / 4',
+          text: '传统集中式基站把 CCM, CEM, TRM, RF 与 PA 集中放置, 再通过长馈线把射频信号送到塔顶天线. 馈线损耗大, 工程安装受限.',
+          key: '逻辑结构中的 CCM+CEM 对应工程上的 BBU.' },
+        { title: 'BBU + RRU: 射频拉远', mods: ['bbu', 'cpri', 'rru'], phase: '2 / 4',
+          text: '分布式基站把 <b>TRM + RF + PA</b> 做成 <b>RRU/RRH</b> 放到靠近天线的位置, 而 <b>CCM + CEM</b> 作为 <b>BBU</b> 留在机房; 两者通过 <b>CPRI 光纤</b>连接.',
+          key: '射频拉远降低馈线损耗, 减小机房面积和功耗.' },
+        { title: 'AAU: 把射频单元集成进天线', mods: ['rru', 'ant', 'aau'], phase: '3 / 4',
+          text: '<b>AAU(有源天线单元)</b> 进一步把 RRU 与天线集成在一起, 减少馈线连接损耗, 便于支持 Massive MIMO.',
+          key: '演进动机: 更轻, 更省电, 更少工程限制, 更多天线通道.' },
+        { title: '逻辑模块与设备对照', mods: ['bbu', 'rru', 'aau'], phase: '4 / 4',
+          text: '对照关系: <b>CCM + CEM → BBU</b>; <b>TRM + RF + PA → RRU/RRH</b>; 天线为独立天线或集成到 <b>AAU</b>.',
+          key: '无论形态怎么变, 路由(CCM), 基带(CEM), 射频(TRM/RF) 三类职责不变.' }
+      ]
+    }
+  };
+
+  var tab = 'dl', i = 0;
+  var tabsEl = $('#tabs'), flow = $('#flow'), ctl = $('#ctl');
+  var T = TABS[tab];
+
+  function renderFlow() {
+    T = TABS[tab];
+    if (T.dist) {
+      flow.innerHTML = '<div class="dist">' +
+        '<div class="group" data-g="bbu"><b>机房 / BBU</b>' +
+          '<div class="mod" data-m="bbu"><b>CCM</b><small>核心控制/IP 路由</small></div>' +
+          '<div class="mod" data-m="cem"><b>CEM</b><small>信道基本模块(基带)</small></div></div>' +
+        '<div class="group" data-g="cpri"><b>光纤拉远</b>' +
+          '<div class="mod cpri" data-m="cpri"><b>CPRI</b><small>数字基带/射频光纤</small></div></div>' +
+        '<div class="group" data-g="rru"><b>靠近天线 / RRU</b>' +
+          '<div class="mod" data-m="trm"><b>TRM</b><small>收发无线模块</small></div>' +
+          '<div class="mod" data-m="pa"><b>RF / PA</b><small>功放与射频</small></div></div>' +
+        '<div class="group" data-g="ant"><b>天馈</b>' +
+          '<div class="mod" data-m="ant"><b>天线</b><small>辐射与接收</small></div>' +
+          '<div class="mod" data-m="aau"><b>AAU</b><small>RRU + 天线集成</small></div></div>' +
+        '</div>';
+    } else {
+      var chain = T.chain.map(function (id, k) {
+        return (k ? '<span class="arrow">→</span>' : '') +
+          '<div class="mod" data-m="' + id + '"><span class="tag">当前</span><b>' + MODS[id].label + '</b><small>' + MODS[id].sub + '</small></div>';
+      }).join('');
+      var side = T.side.map(function (s) {
+        return '<div class="mod" data-m="' + s[0] + '"><b>' + MODS[s[0]].label + '</b><small>' + MODS[s[0]].sub + '</small></div>';
+      }).join('');
+      flow.innerHTML = '<div class="chain">' + chain + '</div><div class="side">' + side + '</div>';
+    }
+    D.fit();
+  }
+
+  function highlight() {
+    var st = T.steps[i];
+    $$('.mod', flow).forEach(function (m) {
+      var id = m.dataset.m;
+      m.classList.toggle('on', st.mods.indexOf(id) >= 0);
+      var inStep = st.mods.indexOf(id) >= 0;
+      m.classList.toggle('seen', T.steps.slice(0, i).some(function (s) { return s.mods.indexOf(id) >= 0; }));
+    });
+    $$('.group', flow).forEach(function (g) {
+      var ids = $$('.mod', g).map(function (m) { return m.dataset.m; });
+      g.classList.toggle('on', ids.some(function (id) { return st.mods.indexOf(id) >= 0; }));
+    });
+    $('#phase').textContent = st.phase;
+    $('#stepBox').innerHTML = '<h2 style="margin:0 0 4px;font-size:14px">' + st.title + '</h2>' +
+      '<p>' + st.text + '</p>' + (st.key ? '<div class="key"><b>要点</b>' + st.key + '</div>' : '');
+    var activeMod = st.mods.filter(function (id) { return MODS[id]; })[0];
+    if (activeMod) $('#detail').innerHTML = MODS[activeMod].desc;
+    D.fit();
+  }
+
+  function syncCtl() {
+    ctl.innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button>' +
+      '<button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<div class="dots">' + T.steps.map(function (_, k) {
+        return '<button data-i="' + k + '" aria-label="第 ' + (k + 1) + ' 步"' + (k === i ? ' class="on"' : k < i ? ' class="done"' : '') + '></button>';
+      }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button>' +
+      '<span class="hint"><kbd>←</kbd><kbd>→</kbd>切换步骤</span>';
+    ctl.querySelector('[data-a="prev"]').disabled = i === 0;
+    ctl.querySelector('[data-a="next"]').disabled = i === T.steps.length - 1;
+  }
+
+  function show() { syncCtl(); highlight(); }
+
+  tabsEl.onclick = function (e) {
+    var b = e.target.closest('.tab');
+    if (!b || b.dataset.t === tab) return;
+    tab = b.dataset.t; i = 0;
+    $$('.tab', tabsEl).forEach(function (t) { t.classList.toggle('on', t === b); });
+    renderFlow(); show();
+  };
+
+  flow.onclick = function (e) {
+    var m = e.target.closest('.mod[data-m]');
+    if (m && MODS[m.dataset.m]) { $('#detail').innerHTML = MODS[m.dataset.m].desc; D.fit(); }
+  };
+
+  ctl.onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i != null) { i = +b.dataset.i; }
+    else if (b.dataset.a === 'prev') i = Math.max(0, i - 1);
+    else if (b.dataset.a === 'next') i = Math.min(T.steps.length - 1, i + 1);
+    else if (b.dataset.a === 'reset') i = 0;
+    show();
+  };
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    i = D.clamp(i + (e.key === 'ArrowRight' ? 1 : -1), 0, T.steps.length - 1);
+    show();
+  });
+
+  renderFlow(); show();
+})();
+
+</script>
+</body>
+</html>

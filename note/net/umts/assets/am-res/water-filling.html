@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注水算法原理及流程</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.readout { display: grid; gap: 5px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.eqbox { margin-top: 8px; font: 11.5px/1.8 var(--mono); color: var(--muted); }
+.eqbox b { color: var(--accent); }
+.key { font-size: 13px; line-height: 1.7; }
+.key code { color: var(--cyan); }
+.prose { font-size: 13px; line-height: 1.7; }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>注水算法: 把功率倒进 "等效噪声碗"</h1>
+    <p class="lead">每个 OFDM 子载波的等效噪声 \(n_i = N_i / |H_i|^2\) 像碗底高度. 总功率 \(P\) 像水: 水面统一升到高度 \(K\), 低洼(信道好)的子载波分到更多功率, 太高的子载波不注水. 拖动功率预算观察功率分配与容量.</p>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>8 个子载波的功率分配</b><span class="legend">
+        <span class="sw"><i style="background:var(--faint)"></i>等效噪声 n_i</span>
+        <span class="sw"><i style="background:var(--accent)"></i>分配功率 P_i</span>
+        <span class="sw"><i style="background:var(--cyan)"></i>注水线 K</span>
+      </span></div>
+      <canvas id="cvWf" style="height:250px"></canvas>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="pane">
+        <div class="pane-t"><b>功率预算与信道</b></div>
+        <div class="ctl" style="border:0;padding:0 0 8px">
+          <label class="fld">总功率 \(P_{\mathrm{av}}\) <input type="range" id="rngP" min="0" max="12" step="0.2" value="5"><span class="val" id="vP">5.0</span></label>
+          <button class="btn" id="btnCh">↻ 随机信道</button>
+        </div>
+        <div class="readout" id="wfInfo"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>二分法求解水线 K</b><span class="faint">使 \(\sum_i \max(0, K-n_i) = P_{\mathrm{av}}\)</span></div>
+        <table class="tbl" id="bisectTbl"></table>
+        <div class="eqbox" id="eqBox"></div>
+      </div>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var N = 8, Pav = 5, seed = 3, step = 0;
+  var baseShape = [0.7, 1.1, 0.5, 2.5, 1.4, 3.4, 0.9, 1.8];
+  var noise = [];
+
+  function genNoise() {
+    var r = D.rng(seed * 97 + 5);
+    noise = baseShape.map(function (b, i) { return +(b * (0.75 + 0.5 * r())).toFixed(2); });
+  }
+  function solveK(P) {
+    var lo = Math.min.apply(null, noise), hi = Math.max.apply(null, noise) + P + 1;
+    var iters = [];
+    for (var it = 0; it < 40; it++) {
+      var mid = (lo + hi) / 2;
+      var sum = 0;
+      for (var i = 0; i < N; i++) sum += Math.max(0, mid - noise[i]);
+      if (iters.length < 7) iters.push({ lo: lo, hi: hi, mid: mid, sum: sum });
+      if (sum > P) hi = mid; else lo = mid;
+    }
+    // use last 7 iterations for display: simplest recompute around converged? display first 6 with their bracket;
+    return { K: (lo + hi) / 2, iters: iters };
+  }
+  function calc() {
+    var sol = solveK(Pav);
+    var K = sol.K;
+    var P = noise.map(function (n) { return Math.max(0, K - n); });
+    var active = P.filter(function (p) { return p > 1e-9; }).length;
+    var sumP = P.reduce(function (a, b) { return a + b; }, 0);
+    var C = 0, Ceq = 0;
+    var Peq = Pav / N;
+    for (var i = 0; i < N; i++) {
+      C += Math.log2(1 + P[i] / noise[i]);
+      Ceq += Math.log2(1 + Peq / noise[i]);
+    }
+    return { K: K, P: P, active: active, sumP: sumP, C: C, Ceq: Ceq, iters: sol.iters };
+  }
+
+  function draw(R) {
+    var o = D.cvs($('#cvWf')), c = o.c, w = o.w, h = o.h;
+    var padL = 42, padR = 16, padT = 20, padB = 30;
+    var maxY = Math.max(Math.max.apply(null, noise), R.K) + 0.8;
+    var x0 = padL, x1 = w - padR, y0 = h - padB, yTop = padT;
+    var yOf = function (v) { return y0 - (v / maxY) * (y0 - yTop); };
+    var bw = (x1 - x0) / N;
+    c.fillStyle = D.css('--card'); c.fillRect(x0, yTop, x1 - x0, y0 - yTop);
+    // horizontal grid
+    for (var g = 0; g <= maxY; g += 1) {
+      var yy = yOf(g);
+      c.save(); c.strokeStyle = D.css('--line'); c.setLineDash([2, 4]); c.beginPath(); c.moveTo(x0, yy); c.lineTo(x1, yy); c.stroke(); c.restore();
+      D.text(c, String(g), x0 - 6, yy, D.css('--faint'), '10px ' + D.css('--mono'), 'right');
+    }
+    D.line(c, [[x0, y0], [x1, y0]], D.css('--line2'), 1);
+    D.line(c, [[x0, yTop], [x0, y0]], D.css('--line2'), 1);
+    D.text(c, '功率', x0 - 6, yTop - 9, D.css('--faint'), '10.5px ' + D.css('--font'), 'right');
+    // bars
+    for (var i = 0; i < N; i++) {
+      var bx = x0 + i * bw + bw * 0.2, wbar = bw * 0.6;
+      var ny = yOf(noise[i]);
+      // noise floor bar
+      c.save();
+      c.fillStyle = D.css('--faint'); c.globalAlpha = 0.28;
+      c.fillRect(bx, ny, wbar, y0 - ny);
+      c.globalAlpha = 0.9; c.strokeStyle = D.css('--faint'); c.lineWidth = 1;
+      c.strokeRect(bx, ny, wbar, y0 - ny);
+      // hatching
+      c.beginPath(); c.rect(bx, ny, wbar, y0 - ny); c.clip();
+      c.globalAlpha = 0.35;
+      for (var hx = bx - (y0 - ny); hx < bx + wbar + 10; hx += 7) {
+        c.beginPath(); c.moveTo(hx, y0); c.lineTo(hx + (y0 - ny), ny); c.stroke();
+      }
+      c.restore();
+      // water column
+      var pi = R.P[i];
+      if (pi > 1e-9) {
+        var wy = yOf(noise[i] + pi);
+        c.save();
+        c.fillStyle = D.css('--accent'); c.globalAlpha = 0.45;
+        c.fillRect(bx, wy, wbar, ny - wy);
+        c.globalAlpha = 0.95; c.strokeStyle = D.css('--accent'); c.lineWidth = 1.5;
+        c.strokeRect(bx, wy, wbar, ny - wy);
+        c.restore();
+        D.text(c, pi.toFixed(2), bx + wbar / 2, wy - 8, D.css('--accent'), '600 10px ' + D.css('--mono'), 'center');
+      } else {
+        D.text(c, 'P=0', bx + wbar / 2, ny - 8, D.css('--faint'), '10px ' + D.css('--mono'), 'center');
+      }
+      D.text(c, (i + 1) + '', bx + wbar / 2, y0 + 12, D.css('--faint'), '10.5px ' + D.css('--mono'), 'center');
+      // noise value label inside bottom
+      D.text(c, 'n=' + noise[i].toFixed(1), bx + wbar / 2, y0 - 8, D.css('--muted'), '9.5px ' + D.css('--mono'), 'center');
+    }
+    // water level line
+    var ky = yOf(R.K);
+    c.save(); c.strokeStyle = D.css('--cyan'); c.lineWidth = 2; c.setLineDash([6, 4]);
+    c.beginPath(); c.moveTo(x0, ky); c.lineTo(x1, ky); c.stroke(); c.restore();
+    D.text(c, '注水线 K = ' + R.K.toFixed(2), x1 - 4, ky - 9, D.css('--cyan'), '600 11px ' + D.css('--mono'), 'right');
+    D.text(c, '子载波 i', (x0 + x1) / 2, h - 10, D.css('--faint'), '10.5px ' + D.css('--font'), 'center');
+  }
+
+  function render() {
+    var R = calc();
+    $('#vP').textContent = Pav.toFixed(1);
+    draw(R);
+    var bits = R.P.map(function (p, i) { return Math.log2(1 + p / noise[i]); });
+    var rows = '<div class="row"><span>总功率预算 \\(P_{\\mathrm{av}}\\)</span><b>' + Pav.toFixed(1) + '</b></div>' +
+      '<div class="row"><span>解出的注水线 \\(K\\)</span><b>' + R.K.toFixed(3) + '</b></div>' +
+      '<div class="row"><span>实际分配功率 \\(\\sum_i P_i\\)</span><b>' + R.sumP.toFixed(3) + '</b></div>' +
+      '<div class="row"><span>获得功率的子载波</span><b>' + R.active + ' / ' + N + '</b></div>' +
+      '<div class="row"><span>注水容量 \\(C_{\\mathrm{wf}}\\)</span><b>' + R.C.toFixed(3) + ' bit/s/Hz</b></div>' +
+      '<div class="row"><span>等功率容量 \\(C_{\\mathrm{eq}}\\)</span><b>' + R.Ceq.toFixed(3) + ' bit/s/Hz</b></div>' +
+      '<div class="row"><span>注水相对等功率增益</span><b>' + (R.C - R.Ceq >= 0 ? '+' : '') + (R.C - R.Ceq).toFixed(3) + ' (' + (R.C > 0 ? ((R.C / R.Ceq - 1) * 100).toFixed(1) : '0') + '%)</b></div>';
+    $('#wfInfo').innerHTML = rows;
+    // bisection table: add 4 more accurate iterations by running around solution? show first 6 from solver
+    var bt = '<tr><th>迭代</th><th>\\(lo\\)</th><th>\\(hi\\)</th><th>\\(K=\\mathrm{mid}\\)</th><th>\\(\\sum_i P_i(K)\\)</th></tr>';
+    R.iters.slice(0, 6).forEach(function (it, k) {
+      bt += '<tr><td>' + (k + 1) + '</td><td class="mono">' + it.lo.toFixed(3) + '</td><td class="mono">' + it.hi.toFixed(3) + '</td><td class="mono">' + it.mid.toFixed(3) + '</td><td class="mono">' + it.sum.toFixed(3) + '</td></tr>';
+    });
+    bt += '<tr><td>…</td><td colspan="4" class="faint">二分迭代 40 次后收敛到 K = ' + R.K.toFixed(3) + '</td></tr>';
+    $('#bisectTbl').innerHTML = bt;
+    $('#eqBox').innerHTML =
+      '<b>最优分配:</b> \\(P_i = \\max(0, K - n_i),\\ n_i = N_i/|H_i|^2\\)<br>' +
+      '<b>容量:</b> \\(C = \\sum_i \\log_2\\left(1 + P_i|H_i|^2/N_i\\right) = \\sum_i \\log_2(1 + P_i/n_i)\\)<br>' +
+      '当前各子载波理论比特: ' + bits.map(function (b, i) { return 'b' + (i + 1) + '=' + b.toFixed(2); }).join(' ');
+    renderNarr();
+    D.fit();
+  }
+
+  var STEPS = [
+    { title: '① 估计每个子载波的等效噪声', text: '把 OFDM 子载波分成 N 路, 估计每个子载波的等效信道增益 \\(g_i = |H_i|^2/N_i\\), 或者等价地看<b>等效噪声</b> \\(n_i = N_i/|H_i|^2\\). 图中灰色柱是 \\(n_i\\): 柱越矮代表信道越好, 越值得分配功率.', key: '把问题看成 "在 \\(N\\) 个深度不同的碗(\\(n_i\\))里倒水(\\(P_i\\))" .' },
+    { title: '② 设定注水线 K', text: '最优功率分配由拉格朗日乘子法得到: \\(P_i = \\max(0, K - n_i)\\). 常数 \\(K\\) 是水面高度. 等价地, 等效噪声小的地方水更深(分到功率多); 当 \\(n_i \\ge K\\) 时 \\(P_i = 0\\), 这个子载波不传输信息.', key: '注水线 \\(K\\) 由总功率约束唯一决定: \\(\\sum_i P_i = P_{\\mathrm{av}}\\).' },
+    { title: '③ 按水面计算功率', text: '图中蓝色柱是注水后的功率 \\(P_i = K - n_i\\) (仅对 \\(n_i < K\\) 的子载波). 拖动总功率滑块: 水面 \\(K\\) 升高, 越来越多子载波开始获得功率, 原来已激活的子载波功率也增加. 若某个子载波 \\(n_i\\) 很高(信道很差), 即使功率增加也可能一直不分配功率.', key: '不是平均分配, 而是把功率集中给信道好的子载波.' },
+    { title: '④ 二分法调整 K 满足功率约束', text: '实际计算中 K 用二分搜索求解: 初始 \\(lo = \\min n_i,\\ hi = \\max n_i + P_{\\mathrm{av}}\\); 每轮取 \\(mid = (lo+hi)/2\\), 计算 \\(\\sum_i \\max(0, mid - n_i)\\). 若和大于预算则 \\(hi = mid\\), 否则 \\(lo = mid\\); 迭代收敛即可. 右侧表格展示前几轮迭代.', key: '当前 ΣP_i = ' + 'P_av' + ': 二分保证总功率不超预算且收敛很快.' },
+    { title: '⑤ 量化比特并选择调制编码', text: '由各子载波功率计算理论容量 \\(C_i = \\log_2(1 + P_i/n_i)\\) (图中右侧显示各子载波理论比特). 理论比特是连续值, 实际调制只能取 QPSK/16QAM/64QAM 等离散阶数, 所以还要做比特加载/量化, 选择接近的 MCS; 注水算法给出的是理论最优功率分布.', key: '注水相对于等功率分配可提高总容量, 尤其当信道频率选择性明显、功率预算有限时.' }
+  ];
+  function renderNarr() {
+    var s = STEPS[step];
+    var key = s.key;
+    if (step === 3) {
+      var R = calc();
+      key = '总功率约束 \\(\\sum_i \\max(0, K-n_i) = P_{\\mathrm{av}}\\); 当前 \\(K\\) = ' + R.K.toFixed(3) + ', \\(\\sum_i P_i\\) = ' + R.sumP.toFixed(3) + ' ≈ ' + Pav.toFixed(1) + '.';
+    }
+    $('#narr').innerHTML = '<div class="meta"><span>注水算法工作流程</span><span class="badge">第 ' + (step + 1) + ' / 5 步</span></div>' +
+      '<h2>' + s.title + '</h2><p>' + s.text + '</p><div class="key"><b>要点</b>' + key + '</div>';
+    $('#ctl').innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button><button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<div class="dots">' + STEPS.map(function (_, k) { return '<button data-i="' + k + '"' + (k === step ? ' class="on"' : k < step ? ' class="done"' : '') + '></button>'; }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button><span class="hint"><kbd>←</kbd><kbd>→</kbd>切换步骤</span>';
+    $('#ctl').querySelector('[data-a="prev"]').disabled = step === 0;
+    $('#ctl').querySelector('[data-a="next"]').disabled = step === STEPS.length - 1;
+  }
+
+  var renderRaf = D.raf(render);
+  $('#rngP').oninput = function () { Pav = +this.value; renderRaf(); };
+  $('#btnCh').onclick = function () { seed = (seed * 131 + 7) % 100000; genNoise(); render(); };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i != null) step = +b.dataset.i;
+    else if (b.dataset.a === 'prev') step = Math.max(0, step - 1);
+    else if (b.dataset.a === 'next') step = Math.min(STEPS.length - 1, step + 1);
+    else if (b.dataset.a === 'reset') step = 0;
+    render ();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    step = D.clamp(step + (e.key === 'ArrowRight' ? 1 : -1), 0, STEPS.length - 1);
+    render();
+  });
+  document.addEventListener('themechange', render);
+  addEventListener('resize', render);
+
+  genNoise(); render();
+})();
+
+</script>
+</body>
+</html>

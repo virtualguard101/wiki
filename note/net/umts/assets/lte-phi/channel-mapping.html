@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LTE 上下行物理信道及映射关系</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.map-wrap { position: relative; }
+.map-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 680px) { .map-grid { gap: 6px; } }
+.map-col { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 8px; min-width: 0; position: relative; z-index: 2; }
+.col-title { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 7px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.col-title small { display: block; font-weight: 400; color: var(--faint); font-size: 10px; margin-top: 2px; }
+.col-body { display: grid; gap: 5px; }
+.chip { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 5px 7px; border-radius: 7px; border: 1px solid var(--line2); background: var(--sub); cursor: pointer; text-align: left; font: inherit; color: var(--text); transition: opacity .15s, border-color .15s, box-shadow .15s; min-width: 0; }
+.chip b { font-size: 11.5px; line-height: 1.3; }
+.chip small { font-size: 9.5px; color: var(--muted); line-height: 1.35; }
+.chip.logical { border-left: 3px solid var(--blue); }
+.chip.transport { border-left: 3px solid var(--green); }
+.chip.physical { border-left: 3px solid var(--amber); }
+.chip.only { border-left-style: dashed; }
+.chip:hover { border-color: var(--accent); }
+.chip.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--hl); background: color-mix(in srgb, var(--accent) 10%, var(--sub)); }
+.chip.dim { opacity: .28; }
+.chip .badge-mini { font-size: 8.5px; color: var(--faint); font-family: var(--mono); }
+.links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; overflow: visible; }
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.prose .route { font-family: var(--mono); font-size: 12px; color: var(--text); background: var(--sub); border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; display: inline-block; margin: 2px 4px 2px 0; }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>LTE 上下行物理信道与信道映射关系</h1>
+    <p class="lead">逻辑信道回答 "传什么", 传输信道回答 "怎么传", 物理信道负责 "实际怎么发". 点击任意信道查看它与其他两层的映射路径; 物理层专用信道没有传输信道映射.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-d="ul"><span class="dot"></span>上行 Uplink</button>
+      <button class="tab" data-d="dl"><span class="dot"></span>下行 Downlink</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="map-wrap" id="mapWrap">
+        <div class="map-grid">
+          <div class="map-col">
+            <div class="col-title">逻辑信道 <small>MAC 上层 / 内容分类</small></div>
+            <div class="col-body" id="colL"></div>
+          </div>
+          <div class="map-col">
+            <div class="col-title">传输信道 <small>物理层为 MAC 提供的服务</small></div>
+            <div class="col-body" id="colT"></div>
+          </div>
+          <div class="map-col">
+            <div class="col-title">物理信道 <small>资源粒子集合 / 空口发送</small></div>
+            <div class="col-body" id="colP"></div>
+          </div>
+        </div>
+        <svg id="links" class="links"></svg>
+      </div>
+    </div>
+    <div class="grid2" style="margin-top:12px">
+      <div class="pane">
+        <div class="pane-t"><b>映射路径</b><span class="pill" id="selPill"></span></div>
+        <div id="pathBox" class="prose"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>说明</b></div>
+        <div id="descBox" class="prose"></div>
+      </div>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var dir = 'ul', sel = null, tourIdx = 0;
+
+  var CH = {
+    // logical
+    BCCH: { l: 'BCCH', n: '广播控制信道', layer: 'logical', d: '下行逻辑信道, 广播系统控制信息 (MIB/SIB).' },
+    PCCH: { l: 'PCCH', n: '呼叫控制信道', layer: 'logical', d: '下行逻辑信道, 网络不知道 UE 所在小区时发送寻呼消息.' },
+    CCCH: { l: 'CCCH', n: '公共控制信道', layer: 'logical', d: 'UE 与网络之间尚无 RRC 连接时传送控制信息.' },
+    DCCH: { l: 'DCCH', n: '专用控制信道', layer: 'logical', d: '点对点双向, 承载 RRC 与 NAS 信令(不含应用层控制信令).' },
+    DTCH: { l: 'DTCH', n: '专用业务信道', layer: 'logical', d: '点对点双向, 传送用户面专用数据.' },
+    MCCH: { l: 'MCCH', n: '多播控制信道', layer: 'logical', d: '点到多点下行, 发送 MBMS 控制信息, 配置 MTCH 等.' },
+    MTCH: { l: 'MTCH', n: '多播业务信道', layer: 'logical', d: '点到多点下行, 承载 eMBMS 业务数据.' },
+    // transport
+    BCH: { l: 'BCH', n: '广播信道', layer: 'transport', d: '预先定义固定传输格式, 在整个小区覆盖区域广播. 承载 MIB.' },
+    PCH: { l: 'PCH', n: '寻呼信道', layer: 'transport', d: '支持用户不连续接收(DRX), 在小区覆盖区域广播寻呼.' },
+    DL_SCH: { l: 'DL-SCH', n: '下行共享信道', layer: 'transport', d: '支持 HARQ, 动态链路自适应, 波束赋形, 动态/半静态资源分配.' },
+    MCH: { l: 'MCH', n: '多播信道', layer: 'transport', d: '小区覆盖范围内广播; 支持 MBSFN 合并与半静态资源分配.' },
+    UL_SCH: { l: 'UL-SCH', n: '上行共享信道', layer: 'transport', d: '支持 HARQ, 动态链路自适应, 波束赋形与动态/半静态资源分配.' },
+    RACH: { l: 'RACH', n: '随机接入信道', layer: 'transport', d: '特殊传输信道, 没有对应逻辑信道. 承载有限上行控制信息, 用于初始接入; 存在碰撞冲突, 使用开环功率控制.' },
+    // physical
+    PUSCH: { l: 'PUSCH', n: '物理上行共享信道', layer: 'physical', d: 'LTE 上行主要承载信道; 承载 UL-SCH 数据, 也可复用控制信息.' },
+    PUCCH: { l: 'PUCCH', n: '物理上行控制信道', layer: 'physical', only: true, d: '不携带上层数据, 无传输信道映射. 承载 SR, HARQ ACK/NACK, CQI/PMI/RI; 占用 1 个 RB, 在上行频带两边传输.' },
+    PRACH: { l: 'PRACH', n: '物理随机接入信道', layer: 'physical', d: '承载随机接入前导信号(CP + 序列 + 保护间隔); 映射自 RACH.' },
+    PDSCH: { l: 'PDSCH', n: '物理下行共享信道', layer: 'physical', d: 'LTE 下行主要承载信道, 承载 DL-SCH, PCH 等; 寻呼/广播/控制/业务数据.' },
+    PBCH: { l: 'PBCH', n: '物理广播信道', layer: 'physical', d: '承载 BCH 的 MIB (下行带宽, PHICH 配置, SFN 高位, 天线数等).' },
+    PMCH: { l: 'PMCH', n: '物理多播信道', layer: 'physical', d: '承载 MCH, 传输 eMBMS 业务; 小区内只支持单天线端口发送.' },
+    PCFICH: { l: 'PCFICH', n: '物理控制格式指示信道', layer: 'physical', only: true, d: '不携带上层数据, 无传输信道映射. 指示 PDCCH 占用 1~3 个 OFDM 符号.' },
+    PHICH: { l: 'PHICH', n: '物理 HARQ 指示信道', layer: 'physical', only: true, d: '不携带上层数据, 无传输信道映射. 携带上行 HARQ ACK/NACK, 以 PHICH 组形式组织.' },
+    PDCCH: { l: 'PDCCH', n: '物理下行控制信道', layer: 'physical', only: true, d: '不携带上层数据, 无传输信道映射. 承载 DCI (调度信息与上行功率控制命令), 以 CCE 组织.' }
+  };
+
+  var CONFIG = {
+    ul: {
+      logical: ['CCCH', 'DCCH', 'DTCH'],
+      transport: ['UL_SCH', 'RACH'],
+      physical: ['PUSCH', 'PRACH', 'PUCCH'],
+      edges: [['CCCH', 'UL_SCH'], ['DCCH', 'UL_SCH'], ['DTCH', 'UL_SCH'], ['UL_SCH', 'PUSCH'], ['RACH', 'PRACH']],
+      tour: ['CCCH', 'DCCH', 'DTCH', 'RACH', 'PUCCH'],
+      pad: {
+        CCCH: '上行映射: <span class="route">CCCH → UL-SCH → PUSCH</span>',
+        DCCH: '上行映射: <span class="route">DCCH → UL-SCH → PUSCH</span>',
+        DTCH: '上行映射: <span class="route">DTCH → UL-SCH → PUSCH</span>',
+        RACH: 'RACH 是特殊传输信道: 没有对应逻辑信道, 只承载随机接入前导; 映射到 <span class="route">RACH → PRACH</span>. 网络允许接入并分配资源后不再使用 RACH.',
+        PUCCH: 'PUCCH 是物理层专用控制信道: <b>没有传输信道映射</b>. 只承载物理层/HARQ 相关的上行控制信息 (SR, ACK/NACK, CQI/PMI/RI).',
+        UL_SCH: 'UL-SCH 汇聚 CCCH, DCCH, DTCH → 映射到 PUSCH.',
+        PUSCH: 'PUSCH 承载 UL-SCH 数据; 是上行数据主信道.'
+      }
+    },
+    dl: {
+      logical: ['BCCH', 'PCCH', 'DCCH', 'DTCH', 'MCCH', 'MTCH'],
+      transport: ['BCH', 'PCH', 'DL_SCH', 'MCH'],
+      physical: ['PBCH', 'PDSCH', 'PMCH', 'PDCCH', 'PCFICH', 'PHICH'],
+      edges: [['BCCH', 'BCH'], ['BCCH', 'DL_SCH'], ['PCCH', 'PCH'], ['DCCH', 'DL_SCH'], ['DTCH', 'DL_SCH'], ['MCCH', 'MCH'], ['MTCH', 'MCH'], ['MCCH', 'DL_SCH'], ['MTCH', 'DL_SCH'], ['BCH', 'PBCH'], ['PCH', 'PDSCH'], ['DL_SCH', 'PDSCH'], ['MCH', 'PMCH']],
+      tour: ['BCCH', 'PCCH', 'DCCH', 'DTCH', 'MCCH', 'MTCH', 'PDCCH', 'PCFICH', 'PHICH'],
+      pad: {
+        BCCH: 'BCCH 有两种去向: 固定格式的重要系统信息 (MIB) → <span class="route">BCCH → BCH → PBCH</span>; 动态系统信息 (SIB) → <span class="route">BCCH → DL-SCH → PDSCH</span>.',
+        PCCH: '寻呼映射: <span class="route">PCCH → PCH → PDSCH</span>.',
+        DCCH: '专用控制映射: <span class="route">DCCH → DL-SCH → PDSCH</span>.',
+        DTCH: '专用业务映射: <span class="route">DTCH → DL-SCH → PDSCH</span>.',
+        MCCH: 'MCCH 在多小区 MBMS 中映射到 <span class="route">MCCH → MCH → PMCH</span>; 若业务只服务单个小区, 则映射到 <span class="route">MCCH → DL-SCH → PDSCH</span>.',
+        MTCH: 'MTCH 在多小区 MBMS 中映射到 <span class="route">MTCH → MCH → PMCH</span>; 单小区 MBMS 则映射到 <span class="route">MTCH → DL-SCH → PDSCH</span>.',
+        PDCCH: 'PDCCH 是物理层专用控制信道: <b>没有传输信道映射</b>. 承载 DCI (上下行调度信息, 上行功率控制命令), 以 CCE (9 REG = 36 RE) 组织.',
+        PCFICH: 'PCFICH 是物理层专用控制信道: <b>没有传输信道映射</b>. 指示 PDCCH 占用子帧前 1~3 个 OFDM 符号 (控制格式指示).',
+        PHICH: 'PHICH 是物理层专用控制信道: <b>没有传输信道映射</b>. 携带上行 HARQ 的 ACK/NACK 反馈.'
+      }
+    }
+  };
+
+  function renderChips() {
+    var cfg = CONFIG[dir];
+    ['logical', 'transport', 'physical'].forEach(function (layer) {
+      var col = layer === 'logical' ? $('#colL') : layer === 'transport' ? $('#colT') : $('#colP');
+      var keys = cfg[layer];
+      col.innerHTML = keys.map(function (id) {
+        var c = CH[id];
+        return '<button class="chip ' + layer + (c.only ? ' only' : '') + '" data-id="' + id + '">' +
+          '<b>' + c.l + ' <span style="font-weight:400;font-size:10px;color:var(--muted)">' + c.n + '</span></b>' +
+          (c.only ? '<small>物理层专用 · 无传输信道映射</small>' : '<small>' + (c.layer === 'logical' ? (dir === 'ul' ? '上行逻辑' : '下行逻辑') : c.layer === 'transport' ? '传输信道' : '映射自传输信道') + '</small>') +
+          '</button>';
+      }).join('');
+    });
+  }
+
+  function edgesActive() {
+    var cfg = CONFIG[dir], edges = cfg.edges;
+    if (!sel) return { edges: [], nodes: [] };
+    var c = CH[sel];
+    var activeEdges = [], nodes = {};
+    function addEdge(e) { if (activeEdges.indexOf(e) < 0) activeEdges.push(e); }
+    if (c.layer === 'logical') {
+      var seen = {}; seen[sel] = true; nodes[sel] = true;
+      var changed = true;
+      while (changed) {
+        changed = false;
+        edges.forEach(function (e) {
+          if (seen[e[0]] && !seen[e[1]]) { seen[e[1]] = true; nodes[e[1]] = true; addEdge(e); changed = true; }
+          else if (seen[e[0]] && seen[e[1]]) { addEdge(e); }
+        });
+      }
+    } else if (c.layer === 'physical') {
+      var seenB = {}; seenB[sel] = true; nodes[sel] = true;
+      var ch2 = true;
+      while (ch2) {
+        ch2 = false;
+        edges.forEach(function (e) {
+          if (seenB[e[1]] && !seenB[e[0]]) { seenB[e[0]] = true; nodes[e[0]] = true; addEdge(e); ch2 = true; }
+          else if (seenB[e[1]] && seenB[e[0]]) { addEdge(e); }
+        });
+      }
+    } else {
+      nodes[sel] = true;
+      edges.forEach(function (e) {
+        if (e[0] === sel) { addEdge(e); nodes[e[1]] = true; }
+        if (e[1] === sel) { addEdge(e); nodes[e[0]] = true; }
+      });
+    }
+    return { edges: activeEdges, nodes: Object.keys(nodes) };
+  }
+
+  function drawLinks() {
+    var wrap = $('#mapWrap');
+    var wr = wrap.getBoundingClientRect();
+    var svg = $('#links');
+    svg.setAttribute('viewBox', '0 0 ' + wr.width + ' ' + wr.height);
+    svg.innerHTML = '';
+    var active = edgesActive();
+    var edges = CONFIG[dir].edges;
+    var NS = 'http://www.w3.org/2000/svg';
+    function mid(id) {
+      var el = wrap.querySelector('.chip[data-id="' + id + '"]');
+      if (!el) return null;
+      var r = el.getBoundingClientRect();
+      return { l: r.left - wr.left, r: r.right - wr.left, y: r.top - wr.top + r.height / 2 };
+    }
+    // dim non active first
+    $$('.chip', wrap).forEach(function (ch) {
+      var id = ch.dataset.id;
+      ch.classList.toggle('on', id === sel);
+      ch.classList.toggle('dim', sel && active.nodes.indexOf(id) < 0);
+    });
+    function path(e, col, width, dash) {
+      var a = mid(e[0]), b = mid(e[1]);
+      if (!a || !b) return;
+      var d = 'M' + (a.r + 1) + ',' + a.y + ' C' + ((a.r + b.l) / 2 + 12) + ',' + a.y + ' ' + ((a.r + b.l) / 2 - 12) + ',' + b.y + ' ' + (b.l - 4) + ',' + b.y;
+      var p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', d);
+      p.setAttribute('fill', 'none');
+      p.setAttribute('stroke', col);
+      p.setAttribute('stroke-width', width);
+      if (dash) p.setAttribute('stroke-dasharray', dash);
+      p.setAttribute('opacity', dash ? 0.4 : 1);
+      p.setAttribute('marker-end', 'url(#arr)');
+      svg.appendChild(p);
+    }
+    var defs = document.createElementNS(NS, 'defs');
+    defs.innerHTML = '<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="' + D.css('--accent') + '"/></marker>';
+    svg.appendChild(defs);
+    edges.forEach(function (e) {
+      var isActive = active.edges.indexOf(e) >= 0;
+      if (isActive) path(e, D.css('--accent'), 2.2);
+      else path(e, D.css('--line2'), 1.2, '4 4');
+    });
+  }
+
+  function renderInfo() {
+    if (!sel) {
+      $('#selPill').textContent = '未选择';
+      $('#pathBox').innerHTML = '<p class="muted">点击左侧任意信道, 或使用下方按钮按顺序浏览.</p>';
+      $('#descBox').innerHTML = '';
+      return;
+    }
+    var c = CH[sel], cfg = CONFIG[dir];
+    $('#selPill').textContent = c.layer === 'logical' ? '逻辑信道' : c.layer === 'transport' ? '传输信道' : '物理信道';
+    var route = cfg.pad[sel] || '';
+    if (!route) {
+      // build route from active edges
+      var active = edgesActive();
+      route = active.edges.map(function (e) { return CH[e[0]].l + ' → ' + CH[e[1]].l; }).join(' | ');
+    }
+    $('#pathBox').innerHTML = '<p>' + route + '</p>';
+    $('#descBox').innerHTML = '<p><b>' + c.l + ' (' + c.n + ')</b>: ' + c.d + '</p>';
+  }
+
+  function narr() {
+    var cfg = CONFIG[dir];
+    var list = cfg.tour;
+    var title, text, key;
+    if (sel && cfg.tour.indexOf(sel) >= 0) {
+      title = CH[sel].l + ' · ' + CH[sel].n;
+      text = (cfg.pad[sel] || '').replace(/<span class="route">/g, '<code>').replace(/<\/span>/g, '</code>');
+      key = CH[sel].only ? '物理层专用信道: 没有传输信道映射, 不从 MAC 层承载数据.' :
+        CH[sel].layer === 'logical' ? '逻辑信道 → 传输信道 (MAC 映射) → 物理信道 (物理层承载).' :
+        CH[sel].layer === 'transport' ? '传输信道一端接逻辑信道, 另一端映射到物理信道.' :
+        '物理信道由资源粒子承载, 是空口实际发送的信号.';
+      if (!text) text = CH[sel].d;
+    } else {
+      title = '选择一条信道查看映射';
+      text = '点击任意信道卡片, 或使用下方 "下一项" 按顺序浏览该方向的信道映射. 虚线箭头表示完整映射中的其他路径, 高亮路径是当前选中信道参与的映射.';
+      key = '记住: 逻辑信道按内容分类, 传输信道按传输方式分类, 物理信道是实际空口资源.';
+    }
+    $('#narr').innerHTML = '<div class="meta"><span>' + (dir === 'ul' ? '上行方向' : '下行方向') + '</span><span class="badge">' + (list.indexOf(sel) >= 0 ? (list.indexOf(sel) + 1) + ' / ' + list.length : '浏览模式') + '</span></div>' +
+      '<h2>' + title + '</h2><p>' + text + '</p><div class="key"><b>要点</b>' + key + '</div>';
+    $('#ctl').innerHTML = '<button class="btn" data-a="prev">‹ 上一项</button><button class="btn pri" data-a="next">下一项 ›</button>' +
+      '<div class="dots">' + list.map(function (id, k) { return '<button data-i="' + k + '"' + (id === sel ? ' class="on"' : '') + '></button>'; }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button><span class="hint">点击卡片也可自由选择</span>';
+    D.fit();
+  }
+
+  function select(id) {
+    sel = id; renderInfo(); narr(); drawLinks();
+  }
+  function stepTour(delta) {
+    var list = CONFIG[dir].tour;
+    var cur = list.indexOf(sel);
+    if (cur < 0) cur = delta > 0 ? -1 : 0;
+    tourIdx = (cur + delta + list.length) % list.length;
+    select(list[tourIdx]);
+  }
+  function refresh() {
+    renderChips();
+    var cfg = CONFIG[dir];
+    if (!sel || !CH[sel] || cfg.tour.indexOf(sel) < 0) {
+      // keep valid selection if exists in this direction
+    }
+    if (!sel || !cfg.tour.concat(cfg.logical, cfg.transport, cfg.physical).some(function (x) { return x === sel; })) {
+      sel = cfg.tour[0];
+    }
+    renderInfo(); narr(); setTimeout(drawLinks, 0);
+  }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    dir = b.dataset.d; sel = null; tourIdx = 0;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    refresh();
+  };
+  $('#mapWrap').onclick = function (e) {
+    var ch = e.target.closest('.chip'); if (!ch) return;
+    sel = ch.dataset.id;
+    var idx = CONFIG[dir].tour.indexOf(sel);
+    if (idx >= 0) tourIdx = idx;
+    renderInfo(); narr(); drawLinks();
+  };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i != null) { tourIdx = +b.dataset.i; sel = CONFIG[dir].tour[tourIdx]; select(sel); }
+    else if (b.dataset.a === 'prev') stepTour(-1);
+    else if (b.dataset.a === 'next') stepTour(1);
+    else if (b.dataset.a === 'reset') { sel = CONFIG[dir].tour[0]; tourIdx = 0; select(sel); }
+  };
+  document.addEventListener('themechange', function () { setTimeout(drawLinks, 0); });
+  addEventListener('resize', drawLinks);
+  if (window.ResizeObserver) new ResizeObserver(function () { setTimeout(drawLinks, 0); }).observe($('#mapWrap'));
+  if (document.fonts) document.fonts.ready.then(function () { setTimeout(drawLinks, 50); });
+
+  refresh();
+})();
+
+</script>
+</body>
+</html>
