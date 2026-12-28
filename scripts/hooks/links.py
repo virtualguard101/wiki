@@ -22,27 +22,6 @@ class LinkData:
 
 LINKS = [
     LinkData(
-        name='Dashboard',
-        url='https://virtualguard101.com',
-        description='',  # 添加描述
-        button_icon='material/monitor-dashboard',
-        link_icon='material/monitor-dashboard',
-    ),
-    LinkData(
-        name='Homepage',
-        url='https://home.virtualguard101.com',
-        description='',  # 添加描述
-        button_icon='fontawesome/solid/house',
-        link_icon='fontawesome/solid/house',
-    ),
-    LinkData(
-        name='Memos',
-        url='https://memos.virtualguard101.com',
-        description='',  # 添加描述
-        button_icon='material/notebook-plus',
-        link_icon='material/notebook-plus',
-    ),
-    LinkData(
         # https://github.com/travellings-link/travellings
         # https://github.com/travellings-link/travellings/blob/master/docs/join.md
         name='Travelling',
