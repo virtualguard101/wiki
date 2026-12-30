@@ -32,7 +32,7 @@ tags:
 
     - **加载器按数据目录工作**; 导入表、重定位表、TLS 表等决定程序如何被装入和初始化.
 
-PE 与 Linux 上的 [ELF 文件](../../os/可执行文件.md#ELF文件的基本结构) 解决同一类问题, 但结构与加载规则不同: ELF 用程序头表描述运行时映射, PE 则用节表和可选头中的数据目录描述.
+PE 与 Linux 上的[ELF 文件](../../os/可执行文件.md#ELF文件的基本结构)解决同一类问题, 但结构与加载规则不同: ELF 用程序头表描述运行时映射, PE 则用节表和可选头中的数据目录描述.
 
 如果已经了解 ELF 的[链接](../../os/可执行文件.md#链接-符号与重定位)与[ELF 的装入与启动](../../os/可执行文件.md#ELF的装入与启动), 可以对照两者的映射索引、动态符号解析与地址重定位.
 
@@ -42,7 +42,7 @@ PE 源自 COFF (Common Object File Format). Microsoft 在 Windows NT 3.1 中引�
 
 同一套 PE 格式被用于 `.exe`、`.dll`、`.sys`、`.ocx`、`.cpl`、`.efi` 等文件. EXE 与 DLL 的格式完全相同, 差别只在 COFF 文件头 `Characteristics` 的 `IMAGE_FILE_DLL` (`0x2000`) 位. 编译生成的 `.obj` 则是 COFF 目标文件, 通常不含可选头.
 
-PE 的节区命名与 [x86-64 汇编基础中的常见节区](../../lang/asm/x86-64汇编基础.md#常见节区) 有类似含义, 但 PE 加载器真正依赖的是节表属性与数据目录, 不是节名.
+PE 的节区命名与[x86-64 汇编基础中的常见节区](../../lang/asm/x86-64汇编基础.md#常见节区)有类似含义, 但 PE 加载器真正依赖的是节表属性与数据目录, 不是节名.
 
 ## 总体结构
 
@@ -175,7 +175,7 @@ PE32 与 PE32+ 的布局差异如下 (偏移相对可选头起点):
 其余字段如 `SizeOfCode`、`SizeOfInitializedData`、`SizeOfStackReserve/Commit`、`SizeOfHeapReserve/Commit`、`CheckSum` 主要供链接器与加载器参考. `DllCharacteristics` 虽然名字含 DLL, 同样适用于 EXE. `ImageBase` 的默认值取决于链接器与目标架构: 32 位 EXE 常见 `0x400000`, DLL 常见 `0x10000000`, 64 位工具链可能使用其他值, 应以字段实际内容为准.
 
 !!! note "入口点不等于 main"
-    编译器/链接器生成的入口点通常是运行库启动代码 (例如 MSVC 的 `mainCRTStartup`/`WinMainCRTStartup`, 或 MinGW 的运行库入口). 它完成运行库初始化后再调用 `main`/`WinMain`. 这与 ELF 的 `_start` 再调用 `main` 相似, 见 [ELF 的装入与启动](../../os/可执行文件.md#ELF的装入与启动). 逆向时若从 `AddressOfEntryPoint` 直接找业务逻辑, 往往先进入 CRT 初始化代码.
+    编译器/链接器生成的入口点通常是运行库启动代码 (例如 MSVC 的 `mainCRTStartup`/`WinMainCRTStartup`, 或 MinGW 的运行库入口). 它完成运行库初始化后再调用 `main`/`WinMain`. 这与 ELF 的 `_start` 再调用 `main` 相似, 见[ELF 的装入与启动](../../os/可执行文件.md#ELF的装入与启动). 逆向时若从 `AddressOfEntryPoint` 直接找业务逻辑, 往往先进入 CRT 初始化代码.
 
 ### 数据目录
 
