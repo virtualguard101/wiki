@@ -395,6 +395,7 @@ nav:
         - PE的加壳与脱壳: "note/cyber/re/PE的加壳与脱壳.md"
         - DLL注入: "note/cyber/re/DLL注入.md"
         - API勾取: "note/cyber/re/API勾取.md"
+        - 代码混淆: "note/cyber/re/代码混淆.md"
       - 数字签名: "note/cyber/数字签名.md"
     - Misc:
       - 解决方案:
