@@ -264,6 +264,7 @@ nav:
           - "Process API": "note/os/virtualization/Process API.md"
       - Linux环境下的进程创建与进程通信: "note/os/Linux环境下的进程创建与进程通信.md"
       - 可执行文件: "note/os/可执行文件.md"
+      - PE文件概述: "note/cyber/re/PE文件概述.md"
       - 容器技术: "note/tools/container/容器技术.md"
     - 计算机网络:
       - 408考研大纲:
