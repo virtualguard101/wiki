@@ -256,132 +256,51 @@ IAT 在磁盘上的初始内容与 INT 相同; 加载器遍历 INT, 在目标 DL
 
 #### 注入源码
 
-`MyDLL/Source1.cpp`:
+`MyDLL/Source1.cpp` 的关键逻辑是在 `DllMain` 的 `DLL_PROCESS_ATTACH` 分支调用弹窗函数:
 
 ```cpp
-#include "stdafx.h"
-#include<Windows.h>
-void DoSomethings()
-{
+void DoSomethings() {
     MessageBoxW(NULL, L"do some things", L"T", MB_OK);
 }
 
-BOOL APIENTRY DllMain(HMODULE hModule,
-    DWORD  ul_reason_for_call,
-    LPVOID lpReserved
-)
-{
-    switch (ul_reason_for_call)
-    {
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
+    switch (ul_reason_for_call) {
     case DLL_PROCESS_ATTACH:
-    {
-        DoSomethings();
-    }break;
-    case DLL_THREAD_ATTACH:
-    case DLL_THREAD_DETACH:
-    case DLL_PROCESS_DETACH:
+        DoSomethings();  // DLL 被加载时弹出提示框, 用于确认注入成功
         break;
+        // 其他 DLL_THREAD_* / DLL_PROCESS_DETACH 分支省略
     }
     return TRUE;
 }
 ```
 
-`src/ConsoleApplication4.cpp`:
+`src/ConsoleApplication4.cpp` 的关键调用链如下 (省略工程模板头文件与权限调整细节):
 
 ```cpp
-#include "stdafx.h"
-#include <windows.h>
-#include <TlHelp32.h>
-#pragma warning (disable:4996)
+// 1. 启用 SeDebugPrivilege (OpenProcessToken + LookupPrivilegeValue + AdjustTokenPrivileges)
+AdjustProcessTokenPrivilege();
 
-bool AdjustProcessTokenPrivilege()
-{
-    LUID luidTmp;//locally unique identifier
-    HANDLE hToken;
-    TOKEN_PRIVILEGES tkp;
-    //OpenProcessToken打开与进程相关联的访问令牌
-    //GetCurrentProcess获取当前进程的一个句柄
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &hToken))
-        return false;
+// 2. 按进程名枚举并打开目标进程:
+//    CreateToolhelp32Snapshot + Process32First/Next -> 匹配 test.exe
+//    -> OpenProcess(PROCESS_ALL_ACCESS | PROCESS_VM_READ | PROCESS_VM_WRITE, ...)
+HANDLE handle = GetProcessHandle(L"test.exe");
 
-    if (!LookupPrivilegeValue(NULL, SE_DEBUG_NAME, &luidTmp))
-    {
-        CloseHandle(hToken);
-        return FALSE;
-    }
-    tkp.PrivilegeCount = 1;
-    tkp.Privileges[0].Luid = luidTmp;
-    tkp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+// 3. 在目标进程内分配内存并写入 DLL 路径 (宽字符)
+LPWSTR szBuf = TEXT("MyDLL.dll");
+LPVOID lpAdd = VirtualAllocEx(handle, NULL, wcslen(szBuf) + 10,
+                              MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+WriteProcessMemory(handle, lpAdd, szBuf, wcslen(szBuf) + 10, NULL);
 
-    if (!AdjustTokenPrivileges(hToken, FALSE, &tkp, sizeof(tkp), NULL, NULL))
-    {
-        CloseHandle(hToken);
-        return FALSE;
-    }
-    return true;
-}
-
-HANDLE GetProcessHandle(LPCWSTR lpName) {
-    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-    if (INVALID_HANDLE_VALUE == hSnapshot) {
-        return NULL;
-    }
-    PROCESSENTRY32 pe = { sizeof(pe) };
-    BOOL fOK;
-    for (fOK = Process32First(hSnapshot, &pe); fOK; fOK = Process32Next(hSnapshot, &pe)) {
-        if (!_tcscmp(pe.szExeFile, lpName)) {
-            CloseHandle(hSnapshot);
-            return OpenProcess(PROCESS_ALL_ACCESS | PROCESS_VM_READ | PROCESS_VM_WRITE,
-                               FALSE, pe.th32ProcessID);
-        }
-    }
-    return NULL;
-}
-
-int _tmain(int argc, _TCHAR* argv[])
-{
-    AdjustProcessTokenPrivilege();
-    //路径
-    LPWSTR szBuf = TEXT("MyDLL.dll");//LPWSTR一个指向unicode编码字符串的32位指针
-
-    //遍历进程
-    HANDLE handle = GetProcessHandle(L"test.exe");
-
-    //线程参数地址
-    LPVOID lpAdd = VirtualAllocEx(handle, NULL, wcslen(szBuf) + 10,
-                                  MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-    int a = GetLastError();
-    if (NULL == lpAdd) {
-        return 1;
-    }
-
-    //写入远程进程
-    BOOL bRet = WriteProcessMemory(handle, lpAdd, szBuf, wcslen(szBuf) + 10, NULL);
-    if (!bRet) {
-        return 2;
-    }
-
-    //创建远程线程
-    HANDLE hThreadHandle = CreateRemoteThread(
-        handle,
-        NULL,
-        0,
-        (LPTHREAD_START_ROUTINE)LoadLibrary,
-        lpAdd,
-        0,
-        NULL);
-
-    return 0;
-}
+// 4. 远程线程以 LoadLibrary 为入口, 参数为远端路径地址
+HANDLE hThreadHandle = CreateRemoteThread(
+    handle, NULL, 0, (LPTHREAD_START_ROUTINE)LoadLibrary, lpAdd, 0, NULL);
 ```
 
-- 注入器先通过 `OpenProcessToken`、`LookupPrivilegeValue(SE_DEBUG_NAME)` 与 `AdjustTokenPrivileges` 启用调试权限, 再用 `CreateToolhelp32Snapshot` / `Process32First` / `Process32Next` 按进程名 `test.exe` 查找 PID, 并调用 `OpenProcess` 取得句柄.
+- `AdjustProcessTokenPrivilege` 打开当前进程令牌, 用 `LookupPrivilegeValue(SE_DEBUG_NAME)` 取得 LUID, 再由 `AdjustTokenPrivileges` 启用调试权限. `GetProcessHandle` 通过进程快照遍历 `PROCESSENTRY32`, 匹配到目标进程后调用 `OpenProcess` 返回句柄.
 
-- `VirtualAllocEx` 在目标进程分配内存, `WriteProcessMemory` 写入宽字符路径 `MyDLL.dll`; `CreateRemoteThread` 的入口设为 `LoadLibrary`, 参数为远端路径地址.
+- 实验源码用 `wcslen(szBuf) + 10` 作为 `WriteProcessMemory` 的字节数, 并在 Unicode 工程中让 `LoadLibrary` 展开为宽字符版本; 更通用的实现应按 `(wcslen(szBuf) + 1) * sizeof(wchar_t)` 计算包含结尾 0 的字节数, 并显式匹配 `LoadLibraryW`/`LoadLibraryA` 与字符串编码.
 
-- 用 `wcslen(szBuf) + 10` 作为 `WriteProcessMemory` 的字节数, 并在 Unicode 工程中让 `LoadLibrary` 展开为宽字符版本; 更通用的实现应按 `(wcslen(szBuf) + 1) * sizeof(wchar_t)` 计算包含结尾 0 的字节数, 并显式匹配 `LoadLibraryW`/`LoadLibraryA` 与字符串编码.
-
-#### 操作步骤与截图
+#### 操作步骤
 
 1. 首先准备好实验源码及注入目标:
 
@@ -413,50 +332,29 @@ int _tmain(int argc, _TCHAR* argv[])
 
 #### 被导入 DLL 源码
 
-`Win32Project1/Win32Project1/dllmain.cpp` 导出了 `dummy` 函数, 并在 `DLL_PROCESS_ATTACH` 时调用 `DoSomethings()`:
+`Win32Project1/Win32Project1/dllmain.cpp` 的关键点有两个: 导出空函数 `dummy` 供导入表引用, 并在 `DllMain` 的 `DLL_PROCESS_ATTACH` 分支弹窗:
 
 ```cpp
-#include "stdafx.h"
-#include <urlmon.h>
-#include <tchar.h>
-#include <windows.h>
-
-#pragma comment(lib, "Ws2_32.lib")
-#pragma comment(lib, "urlmon.lib")
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-    __declspec(dllexport) void dummy() {
-        return;
-    }
-#ifdef __cplusplus
+extern "C" __declspec(dllexport) void dummy() {
+    return;
 }
-#endif
 
-void DoSomethings()
-{
+void DoSomethings() {
     MessageBoxW(NULL, L"do some things", L"T", MB_OK);
 }
 
-BOOL APIENTRY DllMain(HMODULE hModule,
-                       DWORD  ul_reason_for_call,
-                       LPVOID lpReserved)
-{
-    switch (ul_reason_for_call)
-    {
+BOOL APIENTRY DllMain(HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReserved) {
+    switch (ul_reason_for_call) {
     case DLL_PROCESS_ATTACH:
-    {
-        DoSomethings();
-    }
-    case DLL_THREAD_ATTACH:
-    case DLL_THREAD_DETACH:
-    case DLL_PROCESS_DETACH:
+        DoSomethings();  // 加载该 DLL 时弹出提示框
         break;
+        // 其他通知分支省略
     }
     return TRUE;
 }
 ```
+
+`MyDll/MyDll.cpp` (手工修改路径使用的 DLL) 与上述代码基本一致, 同样导出 `dummy` 并在 `DLL_PROCESS_ATTACH` 分支弹窗. 为便于阅读, 上述片段补充了显式 `break` 并省略了 `stdafx.h`、`urlmon.h` 等工程模板头文件与 `#pragma comment` 链接指令.
 
 #### 操作步骤与截图
 

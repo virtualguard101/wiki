@@ -394,6 +394,7 @@ nav:
         - APK的逆向分析: "note/cyber/re/APK的逆向分析.md"
         - PE的加壳与脱壳: "note/cyber/re/PE的加壳与脱壳.md"
         - DLL注入: "note/cyber/re/DLL注入.md"
+        - API勾取: "note/cyber/re/API勾取.md"
       - 数字签名: "note/cyber/数字签名.md"
     - Misc:
       - 解决方案:
