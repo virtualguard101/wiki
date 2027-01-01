@@ -124,6 +124,7 @@ nav:
         - 谓词逻辑: "note/math/discret/legacy/谓词逻辑.md"
         - 集合: "note/math/discret/legacy/集合.md"
         - 二元关系: "note/math/discret/legacy/二元关系.md"
+        - 代数系统: "note/math/discret/legacy/代数系统.md"
       - 高等数学:
         - 微积分的本质:
           - 导数: "note/math/calculus/overview/微积分的本质-导数.md"
@@ -375,20 +376,9 @@ nav:
         - 智能体发展史: "note/ai/智能体发展史.md"
         - Computer Use: "note/ai/Computer-Use.md"
         - 大模型测评: "note/ai/大模型测评.md"
-    - 音视频:
-      - 音频工具概述: "note/audio/音频工具概述.md"
-      - PCM术语与概念: "note/audio/PCM术语与概念.md"
-      - 调音混音背后的声学理论基础: "note/audio/调音混音背后的声学理论基础.md"
-      - 乐理基础: "note/audio/乐理基础.md"
-      - Audition混音基础: "note/audio/Audition混音基础.md"
-    - Web:
-      - HTML要点: "note/misc/HTML要点.md"
-      - CSS要点: "note/misc/CSS要点.md"
-      - 安全要点: "note/misc/Web安全要点.md"
-      - Vue3要点: "note/misc/Vue3开发要点.md"
-    - Cyber:
-      # - 密码学:
-
+    - 信息安全:
+      - 密码学:
+        - 密码学概述及其数学基础: "note/cyber/crypto/密码学概述及其数学基础.md"
       - 逆向工程:
         - 程序控制流的逆向分析: "note/cyber/re/程序控制流的逆向分析.md"
         - APK的逆向分析: "note/cyber/re/APK的逆向分析.md"
@@ -397,6 +387,13 @@ nav:
         - API勾取: "note/cyber/re/API勾取.md"
         - 代码混淆: "note/cyber/re/代码混淆.md"
       - 数字签名: "note/cyber/数字签名.md"
+      - Web安全要点: "note/misc/Web安全要点.md"
+    - 音视频:
+      - 音频工具概述: "note/audio/音频工具概述.md"
+      - PCM术语与概念: "note/audio/PCM术语与概念.md"
+      - 调音混音背后的声学理论基础: "note/audio/调音混音背后的声学理论基础.md"
+      - 乐理基础: "note/audio/乐理基础.md"
+      - Audition混音基础: "note/audio/Audition混音基础.md"
     - Misc:
       - 解决方案:
         - 透明代理: "note/misc/科学上网/透明代理.md"
@@ -406,6 +403,10 @@ nav:
         - 使用SSH访问GitHub远程仓库: "note/misc/使用SSH访问GitHub远程仓库.md"
         - 基于DNS-01挑战 + Wildcard证书的Caddy反代: "note/misc/基于DNS-01挑战 + Wildcard证书的Caddy反代.md"
         - 弹性GPU算力租凭选购: "note/misc/弹性GPU算力租凭选购.md"
+      - Web:
+        - HTML要点: "note/misc/HTML要点.md"
+        - CSS要点: "note/misc/CSS要点.md"
+        - Vue3开发要点: "note/misc/Vue3开发要点.md"
       - 查看端口占用情况: "note/misc/查看端口占用情况.md"
       - 正则表达式: "note/misc/正则表达式.md"
       - 开源协议: "note/misc/开源协议.md"

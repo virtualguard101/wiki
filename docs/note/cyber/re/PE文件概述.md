@@ -4,9 +4,8 @@ title: PE文件概述
 permalink: pe-file
 publish: true
 tags:
-  - Cyber
-  - 逆向工程
   - 操作系统
+  - 逆向工程
 ---
 
 # PE文件概述

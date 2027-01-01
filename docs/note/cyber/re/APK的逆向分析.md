@@ -4,7 +4,7 @@ title: APK的逆向分析
 permalink: apk-re
 publish: true
 tags:
-  - Cyber
+  - 信息安全
   - 逆向工程
 ---
 

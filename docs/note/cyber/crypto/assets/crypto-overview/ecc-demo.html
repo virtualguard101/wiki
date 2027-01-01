@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>椭圆曲线点加演示</title>
+<style>
+  :root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+  :root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+  [data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+  code { font-family: var(--mono); font-size: .92em; }
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .head { padding: 14px 18px 8px; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+  .head h1 { margin: 2px 0 4px; font-size: 16px; }
+  .lead { margin: 0; color: var(--muted); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--sub); }
+  .ctl { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .ctl select, .ctl input { font: 12.5px var(--mono); padding: 3px 6px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 6px; }
+  .ctl input { width: 3.8em; }
+  .ctl select:focus, .ctl input:focus { outline: none; border-color: var(--accent); }
+  .presets { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .btn { border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 8px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.on { border-color: var(--accent); color: var(--accent); background: var(--hl); }
+  .err { width: 100%; font-size: 12px; color: var(--red); }
+  .err:empty { display: none; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 12px 18px 6px; }
+  @media (max-width: 740px) { .body { grid-template-columns: minmax(0, 1fr); } }
+  .pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .pane-t { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .pane-t b { color: var(--text); font-weight: 600; }
+  .pickbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+  .pickbar .tagP { font-family: var(--mono); color: var(--accent); }
+  .pickbar .tagQ { font-family: var(--mono); color: var(--green); }
+  svg.grid { display: block; width: 100%; height: auto; max-height: 360px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; }
+  svg.grid .gl { stroke: var(--line); stroke-width: .7; }
+  svg.grid .axl { font: 9px var(--mono); fill: var(--muted); text-anchor: middle; dominant-baseline: central; }
+  svg.grid .pt { fill: var(--muted); opacity: .72; cursor: pointer; }
+  svg.grid .pt:hover { opacity: 1; stroke: var(--text); stroke-width: 1; }
+  svg.grid .sel { stroke-width: 2; }
+  svg.grid .pt.P { fill: var(--accent); opacity: 1; stroke: var(--accent); }
+  svg.grid .pt.Q { fill: var(--green); opacity: 1; stroke: var(--green); }
+  svg.grid .pt.R { fill: var(--amber); opacity: 1; stroke: var(--amber); }
+  svg.grid .kp { fill: none; stroke: var(--violet); stroke-width: 2; stroke-dasharray: 3 2.5; }
+  svg.grid .plbl { font: 700 10.5px var(--mono); pointer-events: none; }
+  svg.grid .plbl.P { fill: var(--accent); }
+  svg.grid .plbl.Q { fill: var(--green); }
+  svg.grid .plbl.R { fill: var(--amber); }
+  .curveinfo { font-size: 12px; color: var(--muted); line-height: 1.75; margin-bottom: 7px; }
+  .curveinfo b { font-family: var(--mono); color: var(--text); }
+  .result { padding: 8px 10px; border-radius: 9px; background: var(--hl); border-left: 3px solid var(--accent); font-size: 13px; margin-bottom: 8px; }
+  .result b { font-family: var(--mono); color: var(--accent); font-size: 14px; }
+  .result.zero { background: color-mix(in srgb, var(--amber) 12%, transparent); border-left-color: var(--amber); }
+  .result.zero b { color: var(--amber); }
+  .formula { font: 11.5px/1.9 var(--mono); color: var(--muted); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin-bottom: 8px; overflow-x: auto; }
+  .formula b { color: var(--text); }
+  .formula .hl { color: var(--accent); }
+  .formula .bad { color: var(--red); }
+  .scalar { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 12px; color: var(--muted); }
+  .scalar .top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .scalar input[type=range] { flex: 1; min-width: 110px; accent-color: var(--violet); }
+  .scalar output { font: 600 12px var(--mono); color: var(--violet); min-width: 2.2em; text-align: center; }
+  .scalar .val { font: 12px var(--mono); margin-top: 3px; }
+  .scalar .val b { color: var(--violet); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+  .foot { padding: 8px 18px 12px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">ELLIPTIC CURVE GROUP LAW</div>
+    <h1>椭圆曲线上的点加 (有限域 Fₚ)</h1>
+    <p class="lead">在 <code>E: y² ≡ x³ + a·x + b (mod p)</code> 上, 点集连同无穷远点 <code>O</code> 构成一个群. 点击图中的点设置 <code>P</code> 或 <code>Q</code>, 查看 <code>P + Q</code> 的斜率与结果.</p>
+  </div>
+  <div class="controls">
+    <label class="ctl">p <select id="p"><option>17</option><option>19</option><option>23</option><option>29</option><option>31</option></select></label>
+    <label class="ctl">a <input id="a" type="number" value="2" min="0"></label>
+    <label class="ctl">b <input id="b" type="number" value="2" min="0"></label>
+    <div class="presets">
+      <button class="btn" data-p="17" data-a="2" data-b="2">F₁₇: a=2, b=2</button>
+      <button class="btn" data-p="19" data-a="2" data-b="3">F₁₉: a=2, b=3</button>
+      <button class="btn" data-p="23" data-a="1" data-b="1">F₂₃: a=1, b=1</button>
+      <button class="btn" id="resetBtn">重置</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>E(Fₚ) 的点集</b><span>点击点来设置 P 或 Q</span></div>
+      <div class="pickbar">
+        选择目标:
+        <button class="btn on" id="targetP">设置 P</button>
+        <button class="btn" id="targetQ">设置 Q</button>
+        <span class="tagP" id="selP"></span>
+        <span class="tagQ" id="selQ"></span>
+      </div>
+      <svg class="grid" id="grid" viewBox="0 0 380 380" role="img" aria-label="椭圆曲线有限域点集"></svg>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i>P</span>
+        <span><i style="background:var(--green)"></i>Q</span>
+        <span><i style="background:var(--amber)"></i>P+Q</span>
+        <span><i style="border:2px dashed var(--violet);background:transparent"></i>k·P</span>
+        <span>O = 无穷远点 (单位元)</span>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>群运算与公式</b></div>
+      <div class="curveinfo" id="curveInfo"></div>
+      <div class="result" id="result"></div>
+      <div class="formula" id="formula"></div>
+      <div class="scalar">
+        <div class="top">
+          <span>标量乘法 k·P</span>
+          <input id="k" type="range" min="1" max="19" value="3">
+          <output id="kval">3</output>
+        </div>
+        <div class="val" id="scalarVal"></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">有限域上“直线与曲线交于三点, 第三点反射后得到 P+Q”的几何直觉仍然对应上面这些代数公式; 只是坐标在 <code>0..p-1</code> 中按模 p 运算, 除法改为乘逆元. 密码学中 ECDLP (由 Q = kP 求 k) 被认为与离散对数一样困难, 但所需密钥长度更短.</div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    root.dataset.theme = (s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  theme();
+  if (P) new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+
+  var $ = function (id) { return document.getElementById(id); };
+  function mod(a, p) { return ((a % p) + p) % p; }
+  function egcd(a, b) {
+    var oldR = a, r = b, oldS = 1, s = 0, oldT = 0, t = 1;
+    while (r !== 0) {
+      var q = Math.floor(oldR / r);
+      var nr = oldR - q * r; oldR = r; r = nr;
+      var ns = oldS - q * s; oldS = s; s = ns;
+      var nt = oldT - q * t; oldT = t; t = nt;
+    }
+    return { g: oldR, x: oldS, y: oldT };
+  }
+  function invmod(a, p) {
+    a = mod(a, p);
+    if (a === 0) return null;
+    var e = egcd(a, p);
+    return e.g === 1 ? mod(e.x, p) : null;
+  }
+  function add(Pt, Qt, p, a) {
+    if (!Pt) return Qt;
+    if (!Qt) return Pt;
+    var x1 = Pt[0], y1 = Pt[1], x2 = Qt[0], y2 = Qt[1];
+    if (x1 === x2 && mod(y1 + y2, p) === 0) return null; // P = -Q
+    var lam;
+    if (x1 === x2 && y1 === y2) {
+      var den = mod(2 * y1, p);
+      if (den === 0) return null;
+      lam = mod((3 * x1 * x1 + a) * invmod(den, p), p);
+    } else {
+      var dx = mod(x2 - x1, p);
+      if (dx === 0) return null;
+      lam = mod((y2 - y1) * invmod(dx, p), p);
+    }
+    var x3 = mod(lam * lam - x1 - x2, p);
+    var y3 = mod(lam * (x1 - x3) - y1, p);
+    return [x3, y3];
+  }
+  function orderOfPoint(Pt, p, a, bound) {
+    if (!Pt) return 1;
+    var R = null;
+    for (var k = 1; k <= bound + 1; k++) {
+      R = add(R, Pt, p, a);
+      if (!R) return k;
+    }
+    return 0;
+  }
+  function curvePoints(p, a, b) {
+    var pts = [];
+    for (var x = 0; x < p; x++) {
+      var rhs = mod(x * x * x + a * x + b, p);
+      for (var y = 0; y < p; y++) if ((y * y) % p === rhs) pts.push([x, y]);
+    }
+    return pts;
+  }
+  function onCurve(Pt, p, a, b) {
+    if (!Pt) return true;
+    var x = Pt[0], y = Pt[1];
+    return mod(y * y - (x * x * x + a * x + b), p) === 0;
+  }
+  function eq(Pt, Qt) {
+    return (!Pt && !Qt) || (Pt && Qt && Pt[0] === Qt[0] && Pt[1] === Qt[1]);
+  }
+  function pickAuto(points, p, a, b, total) {
+    var best = null, bestOrd = 0;
+    points.forEach(function (pt) {
+      var o = orderOfPoint(pt, p, a, total);
+      if (o > bestOrd) { bestOrd = o; best = pt; }
+    });
+    if (!best) return { P: null, Q: null };
+    var q = add(best, best, p, a);
+    if (!q) q = points.length > 1 ? points.filter(function (x) { return !eq(x, best); })[0] : best;
+    return { P: best.slice(), Q: q ? q.slice() : null };
+  }
+
+  var state = { p: 17, a: 2, b: 2, P: [5, 1], Q: [6, 3], k: 3, target: 'P' };
+
+  function setTarget(t) {
+    state.target = t;
+    $('targetP').classList.toggle('on', t === 'P');
+    $('targetQ').classList.toggle('on', t === 'Q');
+  }
+
+  function render(reset) {
+    var p = +$('p').value, a = +$('a').value, b = +$('b').value;
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= p || b >= p) {
+      $('err').textContent = 'a, b 需为 0..' + (p - 1) + ' 内的整数';
+      return;
+    }
+    var disc = mod(4 * a * a * a + 27 * b * b, p);
+    if (disc === 0) {
+      $('err').textContent = '判别式 4a³ + 27b² ≡ 0 (mod p), 曲线是奇异的, 不构成椭圆曲线群; 请调整 a 或 b.';
+      $('grid').innerHTML = '';
+      $('result').innerHTML = ''; $('formula').innerHTML = '';
+      $('curveInfo').textContent = ''; $('scalarVal').textContent = '';
+      return;
+    }
+    $('err').textContent = '';
+    $('a').max = p - 1; $('b').max = p - 1;
+    var points = curvePoints(p, a, b);
+    var total = points.length + 1; // including O
+    if (reset || !state.P || !onCurve(state.P, p, a, b) || !state.Q || !onCurve(state.Q, p, a, b)) {
+      var auto = pickAuto(points, p, a, b, total);
+      state.P = auto.P; state.Q = auto.Q;
+      state.k = 3;
+    }
+    state.p = p; state.a = a; state.b = b;
+    if (!eq(state.P, state.Q) && state.Q === null) state.Q = state.P.slice();
+    var Pp = state.P, Qp = state.Q;
+    var R = add(Pp, Qp, p, a);
+    var orderP = orderOfPoint(Pp, p, a, total);
+    if (orderP < 1) orderP = total;
+    if (state.k > orderP || reset) state.k = Math.min(3, orderP);
+    if ($('k').max !== String(orderP)) $('k').max = orderP;
+    $('k').value = state.k; $('kval').textContent = state.k;
+    var kP = null;
+    for (var i = 0; i < state.k; i++) kP = add(kP, Pp, p, a);
+
+    $('selP').textContent = Pp ? 'P=(' + Pp[0] + ',' + Pp[1] + ')' : 'P=O';
+    $('selQ').textContent = Qp ? 'Q=(' + Qp[0] + ',' + Qp[1] + ')' : 'Q=O';
+    $('curveInfo').innerHTML =
+      '<b>E: y² ≡ x³ + ' + a + 'x + ' + b + ' (mod ' + p + ')</b>, 判别式 <b>' + disc + ' ≠ 0</b>; ' +
+      '有限点 <b>' + points.length + '</b> 个, 连同无穷远点 <b>|E(Fₚ)| = ' + total + '</b>; ' +
+      '<b>ord(P) = ' + orderP + '</b>.';
+
+    // SVG grid
+    var W = 380, margin = 32, inner = W - 2 * margin, cell = inner / p;
+    var svg = '<defs><clipPath id="cp"><rect x="' + margin + '" y="' + margin + '" width="' + inner + '" height="' + inner + '"/></clipPath></defs>';
+    for (var g = 0; g <= p; g++) {
+      var pos = margin + g * cell;
+      svg += '<line class="gl" x1="' + pos.toFixed(1) + '" y1="' + margin + '" x2="' + pos.toFixed(1) + '" y2="' + (margin + inner) + '"/>';
+      svg += '<line class="gl" x1="' + margin + '" y1="' + pos.toFixed(1) + '" x2="' + (margin + inner) + '" y2="' + pos.toFixed(1) + '"/>';
+    }
+    var stepLabel = p > 23 ? 2 : 1;
+    for (var lx = 0; lx < p; lx += stepLabel) {
+      svg += '<text class="axl" x="' + (margin + (lx + .5) * cell).toFixed(1) + '" y="' + (margin + inner + 13) + '">' + lx + '</text>';
+      svg += '<text class="axl" x="' + (margin - 13) + '" y="' + (margin + (p - 1 - lx + .5) * cell).toFixed(1) + '">' + lx + '</text>';
+    }
+    function px(x) { return margin + (x + .5) * cell; }
+    function py(y) { return margin + (p - 1 - y + .5) * cell; }
+    var r = Math.max(3.2, Math.min(5.8, cell * 0.27));
+    var ptsSvg = '';
+    points.forEach(function (pt) {
+      if (eq(pt, Pp) || eq(pt, Qp) || (R && eq(pt, R))) return;
+      ptsSvg += '<circle class="pt" cx="' + px(pt[0]).toFixed(1) + '" cy="' + py(pt[1]).toFixed(1) + '" r="' + r.toFixed(1) + '" data-x="' + pt[0] + '" data-y="' + pt[1] + '"><title>(' + pt[0] + ', ' + pt[1] + ')</title></circle>';
+    });
+    if (kP && !eq(kP, Pp) && !eq(kP, Qp) && !(R && eq(kP, R))) {
+      ptsSvg += '<circle class="kp" cx="' + px(kP[0]).toFixed(1) + '" cy="' + py(kP[1]).toFixed(1) + '" r="' + (r + 4).toFixed(1) + '"/>';
+    }
+    function selCircle(pt, cls, lbl) {
+      if (!pt) return '';
+      var x = px(pt[0]), y = py(pt[1]);
+      var text = lbl + '(' + pt[0] + ',' + pt[1] + ')';
+      var tw = text.length * 6.4;
+      var lx = x + r + 7, ly = y - r - 4;
+      if (lx + tw > margin + inner - 2) lx = x - r - 6 - tw;
+      if (lx < margin + 2) lx = x + r + 7;
+      if (ly < margin + 10) ly = y + r + 13;
+      if (ly > margin + inner - 3) ly = y - r - 4;
+      lx = Math.max(margin + 2, Math.min(lx, margin + inner - 2 - tw));
+      ly = Math.max(margin + 10, Math.min(ly, margin + inner - 3));
+      var txt = '<text class="plbl ' + cls + '" x="' + lx.toFixed(1) + '" y="' + ly.toFixed(1) + '">' + text + '</text>';
+      return '<circle class="pt sel ' + cls + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (r + 2.2).toFixed(1) + '" data-x="' + pt[0] + '" data-y="' + pt[1] + '"><title>' + lbl + ' = (' + pt[0] + ', ' + pt[1] + ')</title></circle>' + txt;
+    }
+    if (R) ptsSvg += selCircle(R, 'R', 'P+Q');
+    ptsSvg += selCircle(Qp, 'Q', 'Q');
+    ptsSvg += selCircle(Pp, 'P', 'P');
+    $('grid').innerHTML = svg + '<g clip-path="url(#cp)">' + ptsSvg + '</g>';
+
+    // Result + formula
+    if (!R) {
+      $('result').className = 'result zero';
+      var reason = eq(Pp, Qp) ? 'P = Q 且 y₁ = 0, 倍点的切线垂直于 x 轴' : 'Q = -P (x 相同, y 互为相反数), 连线垂直, 第三点在无穷远';
+      $('result').innerHTML = 'P + Q = <b>O</b> (无穷远点, 单位元) <span style="font-size:11px;color:var(--muted)">' + reason + '</span>';
+      $('formula').innerHTML = '<div>两个点相加得到单位元 O 的情形:</div><div>' + (eq(Pp, Qp) ? '倍点: <b>λ = (3x₁² + a)/(2y₁)</b>, 当 y₁ = 0 时分母为 0, 切线竖直, 交于 O.' : '若 x₁ = x₂ 且 y₂ = -y₁ (mod p), 则 P + Q = O.') + '</div>';
+    } else {
+      $('result').className = 'result';
+      $('result').innerHTML = 'P + Q = (' + Pp[0] + ', ' + Pp[1] + ') + (' + Qp[0] + ', ' + Qp[1] + ') = <b>(' + R[0] + ', ' + R[1] + ')</b>';
+      var lines = '';
+      var lam, x3, y3, num, den, inv;
+      if (eq(Pp, Qp)) {
+        num = mod(3 * Pp[0] * Pp[0] + a, p);
+        den = mod(2 * Pp[1], p);
+        inv = invmod(den, p);
+        lam = mod(num * inv, p);
+        lines += '<div>倍点 (P = Q): <b>λ = (3x₁² + a) · (2y₁)⁻¹</b> mod ' + p + '</div>';
+        lines += '<div>&nbsp;&nbsp;= (' + mod(3 * Pp[0] * Pp[0] + a, p) + ') · ' + den + '⁻¹ ≡ ' + mod(3 * Pp[0] * Pp[0] + a, p) + '·' + inv + ' ≡ <span class="hl">' + lam + '</span> (mod ' + p + ')</div>';
+      } else {
+        num = mod(Qp[1] - Pp[1], p);
+        den = mod(Qp[0] - Pp[0], p);
+        inv = invmod(den, p);
+        lam = mod(num * inv, p);
+        lines += '<div>一般点加: <b>λ = (y₂ − y₁) · (x₂ − x₁)⁻¹</b> mod ' + p + '</div>';
+        lines += '<div>&nbsp;&nbsp;= ' + num + ' · ' + den + '⁻¹ ≡ ' + num + '·' + inv + ' ≡ <span class="hl">' + lam + '</span> (mod ' + p + ')</div>';
+      }
+      x3 = mod(lam * lam - Pp[0] - Qp[0], p);
+      y3 = mod(lam * (Pp[0] - x3) - Pp[1], p);
+      // recompute x3,y3 for doubling too (formula uses x1 twice; same as above since P=Q)
+      lines += '<div><b>x₃ = λ² − x₁ − x₂</b> ≡ ' + lam + '² − ' + Pp[0] + ' − ' + Qp[0] + ' ≡ <span class="hl">' + x3 + '</span> (mod ' + p + ')</div>';
+      lines += '<div><b>y₃ = λ(x₁ − x₃) − y₁</b> ≡ ' + lam + '(' + Pp[0] + ' − ' + x3 + ') − ' + Pp[1] + ' ≡ <span class="hl">' + y3 + '</span> (mod ' + p + ')</div>';
+      var chk = mod(R[1] * R[1] - (R[0] * R[0] * R[0] + a * R[0] + b), p);
+      lines += '<div style="color:var(--faint)">验证: y₃² − (x₃³ + a·x₃ + b) ≡ ' + chk + ' (mod ' + p + ')' + (chk === 0 ? ' ✓ 在曲线上' : '') + '</div>';
+      $('formula').innerHTML = lines;
+    }
+    $('scalarVal').innerHTML = state.k + '·P = ' + (kP ? '<b>(' + kP[0] + ', ' + kP[1] + ')</b>' : '<b>O</b>') + ' &nbsp;<span style="color:var(--faint)">(P 的阶为 ' + orderP + ', 当 k = ord(P) 时 k·P = O)</span>';
+  }
+
+  $('grid').addEventListener('click', function (e) {
+    var t = e.target;
+    var xs = t && t.getAttribute && t.getAttribute('data-x');
+    if (xs === null || xs === undefined) return;
+    var pt = [+xs, +t.getAttribute('data-y')];
+    if (state.target === 'P') { state.P = pt; } else { state.Q = pt; }
+    render(false);
+  });
+  $('targetP').onclick = function () { setTarget('P'); };
+  $('targetQ').onclick = function () { setTarget('Q'); };
+  $('k').oninput = function () { state.k = +$('k').value; render(false); };
+  ['p', 'a', 'b'].forEach(function (id) {
+    $(id).oninput = $(id).onchange = function () {
+      if (id === 'p') { $('a').value = Math.min(+$('a').value, +$('p').value - 1); $('b').value = Math.min(+$('b').value, +$('p').value - 1); }
+      state.P = null; state.Q = null;
+      render(true);
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.presets .btn'), function (b) {
+    b.onclick = function () {
+      if (b.id === 'resetBtn') {
+        $('p').value = '17'; $('a').value = 2; $('b').value = 2;
+        state.P = [5, 1]; state.Q = [6, 3]; state.k = 3;
+        render(false);
+        return;
+      }
+      $('p').value = b.dataset.p; $('a').value = b.dataset.a; $('b').value = b.dataset.b;
+      state.P = null; state.Q = null;
+      render(true);
+    };
+  });
+  setTarget('P');
+  render(false);
+})();
+</script>
+</body>
+</html>

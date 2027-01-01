@@ -4,7 +4,7 @@ title: PE的加壳与脱壳
 permalink: pe-shell
 publish: true
 tags:
-  - Cyber
+  - 信息安全
   - 逆向工程
 ---
 

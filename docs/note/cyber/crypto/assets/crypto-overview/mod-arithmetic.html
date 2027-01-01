@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模运算与乘法逆元演示</title>
+<style>
+  :root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+  :root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+  [data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+  code { font-family: var(--mono); font-size: .92em; }
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .head { padding: 14px 18px 8px; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+  .head h1 { margin: 2px 0 4px; font-size: 16px; }
+  .lead { margin: 0; color: var(--muted); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--sub); }
+  .ctl { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .ctl input[type=range] { width: 130px; accent-color: var(--accent); }
+  .ctl output { min-width: 1.6em; text-align: center; font: 600 13px var(--mono); color: var(--text); }
+  .presets { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .btn { border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 8px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 12px; padding: 12px 18px 4px; }
+  @media (max-width: 700px) { .body { grid-template-columns: minmax(0, 1fr); } }
+  .pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .pane-t { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .pane-t b { color: var(--text); font-weight: 600; }
+  .pane-t .legend { margin-left: auto; font-size: 11px; color: var(--muted); }
+  svg.wheel { display: block; width: 100%; height: auto; max-height: 310px; }
+  svg.wheel .edge { stroke: var(--accent); stroke-width: 1.4; fill: none; opacity: .55; marker-end: url(#arrow); }
+  svg.wheel .edge.coll { stroke: var(--red); marker-end: url(#arrow-red); }
+  svg.wheel .ring { fill: none; stroke: var(--line2); stroke-width: 1.4; }
+  svg.wheel .ring.unit { stroke: var(--green); }
+  svg.wheel .ring.hot { stroke: var(--red); stroke-width: 1.6; }
+  svg.wheel .lbl { font: 600 11.5px var(--mono); fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+  svg.wheel .lbl.unit { fill: var(--text); }
+  svg.wheel .lbl.coll { fill: var(--red); }
+  .map { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; font: 11.5px var(--mono); }
+  .map span { padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; background: var(--card); color: var(--muted); white-space: nowrap; }
+  .map span.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+  .map span.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; }
+  .stat span { display: block; font-size: 10.5px; color: var(--muted); }
+  .stat b { font: 600 13px var(--mono); color: var(--text); }
+  .stat b.good { color: var(--green); }
+  .stat b.bad { color: var(--red); }
+  .units { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .units code { color: var(--green); }
+  table.eg { width: 100%; border-collapse: collapse; font: 11.5px var(--mono); margin: 4px 0 6px; }
+  table.eg th, table.eg td { padding: 2px 3px; text-align: center; border-bottom: 1px solid var(--line); }
+  table.eg th { color: var(--muted); font-weight: 500; }
+  table.eg tr:last-child td { border-bottom: 0; color: var(--accent); }
+  .verdict { padding: 7px 9px; border-radius: 8px; font-size: 12.5px; line-height: 1.7; background: var(--hl); border-left: 3px solid var(--accent); }
+  .verdict.bad { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+  .verdict b { font-family: var(--mono); }
+  .foot { padding: 8px 18px 12px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">MODULAR ARITHMETIC</div>
+    <h1>模 n 乘法与乘法逆元</h1>
+    <p class="lead">调整 <code>n</code> 与 <code>a</code>, 观察 <code>x → a·x mod n</code> 的映射. 当 <code>a</code> 与 <code>n</code> 互素时它是置换, <code>a</code> 才有乘法逆元; 否则会出现多对一的碰撞.</p>
+  </div>
+  <div class="controls">
+    <label class="ctl">模数 n <input id="n" type="range" min="2" max="16" value="12"><output id="nval">12</output></label>
+    <label class="ctl">元素 a <input id="a" type="range" min="0" max="11" value="5"><output id="aval">5</output></label>
+    <div class="presets">
+      <button class="btn" data-n="12" data-a="5">12, 5</button>
+      <button class="btn" data-n="12" data-a="2">12, 2</button>
+      <button class="btn" data-n="15" data-a="7">15, 7</button>
+      <button class="btn" data-n="7" data-a="3">7, 3</button>
+      <button class="btn" data-n="16" data-a="3">16, 3</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>模 n 乘法映射</b><span class="legend">绿色 = 单位 (与 n 互素); 红边 = 碰撞目标; 自环保留 x→x</span></div>
+      <svg class="wheel" id="wheel" viewBox="0 0 360 320" role="img" aria-label="模 n 乘法映射图"></svg>
+      <div class="map" id="map"></div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>gcd 与扩展欧几里得</b></div>
+      <div class="stats" id="stats"></div>
+      <div class="units" id="units"></div>
+      <div id="egcd"></div>
+      <div class="verdict" id="verdict"></div>
+    </div>
+  </div>
+  <div class="foot">密码学实际使用的模数有数百到数千比特, 不可能画表; 但判定准则完全相同: <code>a</code> 在模 <code>n</code> 下可逆 ⇔ <code>gcd(a,n)=1</code>, 逆元可由扩展欧几里得算法在 <code>O(log n)</code> 步内求出.</div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    root.dataset.theme = (s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  theme();
+  if (P) new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+
+  var NS = 'http://www.w3.org/2000/svg';
+  var $ = function (id) { return document.getElementById(id); };
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
+  function egcdRows(n, a) {
+    var r0 = n, r1 = a, s0 = 1, s1 = 0, t0 = 0, t1 = 1;
+    var rows = [{ i: 0, r: r0, q: '-', s: s0, t: t0 }, { i: 1, r: r1, q: '-', s: s1, t: t1 }];
+    var k = 2;
+    while (r1 !== 0) {
+      var q = Math.floor(r0 / r1);
+      var r2 = r0 - q * r1, s2 = s0 - q * s1, t2 = t0 - q * t1;
+      r0 = r1; s0 = s1; t0 = t1;
+      r1 = r2; s1 = s2; t1 = t2;
+      if (r1 !== 0) rows.push({ i: k, r: r1, q: q, s: s1, t: t1 });
+      k++;
+    }
+    return { rows: rows, g: r0, s: s0, t: t0 };
+  }
+
+  function render() {
+    var n = +$('n').value, a = +$('a').value;
+    if (a >= n) { a = n - 1; $('a').value = a; }
+    $('a').max = n - 1;
+    $('nval').textContent = n; $('aval').textContent = a;
+
+    var units = [];
+    for (var i = 0; i < n; i++) if (gcd(i, n) === 1) units.push(i);
+    var isUnit = gcd(a, n) === 1;
+    var targetCount = {};
+    var map = [];
+    for (var x = 0; x < n; x++) {
+      var y = (a * x) % n;
+      map.push(y);
+      targetCount[y] = (targetCount[y] || 0) + 1;
+    }
+
+    // SVG
+    var svg = $('wheel');
+    var defs = '<defs>' +
+      '<marker id="arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)"/></marker>' +
+      '<marker id="arrow-red" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 Z" fill="var(--red)"/></marker>' +
+      '</defs>';
+    var cx = 180, cy = 160, R = 118;
+    var pos = [];
+    for (var i = 0; i < n; i++) {
+      var ang = -Math.PI / 2 + 2 * Math.PI * i / n;
+      pos.push({ x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang) });
+    }
+    var edges = '';
+    for (var x2 = 0; x2 < n; x2++) {
+      var y2 = map[x2];
+      if (x2 === y2) {
+        var ps = pos[x2], ux2 = (ps.x - cx) / R, uy2 = (ps.y - cy) / R;
+        var tx = -uy2, ty = ux2;
+        var s0x = ps.x + tx * 3, s0y = ps.y + ty * 3;
+        var s1x = ps.x - tx * 3, s1y = ps.y - ty * 3;
+        var ctrlx = ps.x + ux2 * 22, ctrly = ps.y + uy2 * 22;
+        var coll0 = targetCount[y2] > 1 && !isUnit;
+        edges += '<path class="edge' + (coll0 ? ' coll' : '') + '" d="M ' + s0x.toFixed(1) + ' ' + s0y.toFixed(1) + ' Q ' + ctrlx.toFixed(1) + ' ' + ctrly.toFixed(1) + ' ' + s1x.toFixed(1) + ' ' + s1y.toFixed(1) + '"/>';
+        continue;
+      }
+      var p = pos[x2], q = pos[y2];
+      // shorten line so arrow does not enter the vertex circle
+      var dx = q.x - p.x, dy = q.y - p.y, len = Math.sqrt(dx * dx + dy * dy) || 1;
+      var ux = dx / len, uy = dy / len;
+      var x1 = p.x + ux * 10, y1 = p.y + uy * 10, x3 = q.x - ux * 11, y3 = q.y - uy * 11;
+      var coll = targetCount[y2] > 1;
+      var cls = 'edge' + (coll ? ' coll' : '');
+      if (map[y2] === x2) {
+        // 双向映射: 用两条相反弯曲的弧线, 避免箭头相互覆盖
+        var mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+        var bend = (x2 < y2 ? 1 : -1) * 14;
+        var ccx = mx + (-uy) * bend, ccy = my + ux * bend;
+        edges += '<path class="' + cls + '" d="M ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' Q ' + ccx.toFixed(1) + ' ' + ccy.toFixed(1) + ' ' + x3.toFixed(1) + ' ' + y3.toFixed(1) + '"/>';
+      } else {
+        edges += '<line class="' + cls + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x3.toFixed(1) + '" y2="' + y3.toFixed(1) + '"/>';
+      }
+    }
+    var nodes = '';
+    for (var i2 = 0; i2 < n; i2++) {
+      var p2 = pos[i2], u = gcd(i2, n) === 1, hot = targetCount[i2] > 1 && !isUnit;
+      var cls = u ? 'unit' : '';
+      nodes += '<g>' +
+        '<circle class="ring ' + cls + (hot ? ' hot' : '') + '" cx="' + p2.x.toFixed(1) + '" cy="' + p2.y.toFixed(1) + '" r="9"/>' +
+        '<text class="lbl ' + cls + (hot ? ' coll' : '') + '" x="' + p2.x.toFixed(1) + '" y="' + p2.y.toFixed(1) + '">' + i2 + '</text>' +
+        '</g>';
+    }
+    svg.innerHTML = defs + edges + nodes;
+
+    // mapping chips
+    var html = '';
+    for (var x3 = 0; x3 < n; x3++) {
+      var coll2 = targetCount[map[x3]] > 1;
+      html += '<span class="' + (isUnit ? 'ok' : coll2 ? 'bad' : '') + '">' + x3 + '→' + map[x3] + '</span>';
+    }
+    $('map').innerHTML = html;
+
+    // stats
+    var g = gcd(a, n), phi = units.length;
+    $('stats').innerHTML =
+      '<div class="stat"><span>gcd(a, n)</span><b class="' + (g === 1 ? 'good' : 'bad') + '">' + g + '</b></div>' +
+      '<div class="stat"><span>φ(n) = |Zₙ*|</span><b>' + phi + '</b></div>' +
+      '<div class="stat"><span>a 是否可逆</span><b class="' + (isUnit ? 'good' : 'bad') + '">' + (isUnit ? '可逆' : '不可逆') + '</b></div>';
+    $('units').innerHTML = '与 ' + n + ' 互素的剩余类 (单位): ' + (units.length ? units.map(function (x) { return '<code>' + x + '</code>'; }).join(', ') : '无');
+
+    // egcd
+    var res = egcdRows(n, a);
+    var table = '<table class="eg"><thead><tr><th>i</th><th>rᵢ</th><th>qᵢ</th><th>sᵢ</th><th>tᵢ</th></tr></thead><tbody>';
+    res.rows.forEach(function (row) {
+      table += '<tr><td>' + row.i + '</td><td>' + row.r + '</td><td>' + row.q + '</td><td>' + row.s + '</td><td>' + row.t + '</td></tr>';
+    });
+    table += '</tbody></table>';
+    $('egcd').innerHTML = table + '<div class="units" style="margin-bottom:6px">每行满足 <code>rᵢ = sᵢ·' + n + ' + tᵢ·' + a + '</code>; 最后一行给出 <code>' + res.s + '·' + n + ' + ' + res.t + '·' + a + ' = ' + res.g + '</code>.</div>';
+
+    var v = $('verdict');
+    if (isUnit) {
+      var inv = mod(res.t, n);
+      v.className = 'verdict';
+      v.innerHTML = '因为 <code>gcd(' + a + ',' + n + ') = 1</code>, <code>a</code> 可逆. 由 <code>' + res.s + '·' + n + ' + ' + res.t + '·' + a + ' = 1</code> 得<br><b>' + a + '⁻¹ ≡ ' + res.t + ' ≡ ' + inv + ' (mod ' + n + ')</b>, 验证: <b>' + a + '·' + inv + ' = ' + (a * inv) + ' ≡ ' + ((a * inv) % n) + ' (mod ' + n + ')</b>.';
+    } else {
+      var k = n / g;
+      v.className = 'verdict bad';
+      v.innerHTML = '<code>gcd(' + a + ',' + n + ') = ' + g + ' > 1</code>, 所以 <code>' + a + '</code> 不是单位, 也没有乘法逆元.<br>取 <code>' + k + ' = ' + n + '/' + g + '</code>, 有 <b>' + a + '·0 ≡ ' + a + '·' + k + ' ≡ 0 (mod ' + n + ')</b>, 但 <code>0 ≠ ' + k + '</code>. 因此不能消去 <code>' + a + '</code>, 映射也不是置换.';
+    }
+  }
+
+  $('n').oninput = render;
+  $('a').oninput = render;
+  Array.prototype.forEach.call(document.querySelectorAll('.presets .btn'), function (b) {
+    b.onclick = function () {
+      $('n').value = b.dataset.n;
+      $('a').max = +b.dataset.n - 1;
+      $('a').value = b.dataset.a;
+      render();
+    };
+  });
+  render();
+})();
+</script>
+</body>
+</html>
