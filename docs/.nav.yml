@@ -379,6 +379,7 @@ nav:
     - 信息安全:
       - 密码学:
         - 密码学概述及其数学基础: "note/cyber/crypto/密码学概述及其数学基础.md"
+        - 古典密码: "note/cyber/crypto/古典密码.md"
       - 逆向工程:
         - 程序控制流的逆向分析: "note/cyber/re/程序控制流的逆向分析.md"
         - APK的逆向分析: "note/cyber/re/APK的逆向分析.md"
