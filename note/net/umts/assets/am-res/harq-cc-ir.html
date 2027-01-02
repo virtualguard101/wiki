@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HARQ 基本原理与工作流程</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.harq-flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.stage { flex: 1 1 170px; min-width: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.stage-t { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+.chan { display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--faint); font-size: 12px; line-height: 1.5; text-align: center; padding: 0 2px; }
+.chan small { font-size: 10px; color: var(--faint); }
+.tx-rows { display: grid; gap: 5px; }
+.tx-row { display: grid; grid-template-columns: 42px 1fr; gap: 5px; align-items: center; font-size: 11px; }
+.tx-row .lbl { color: var(--muted); font-family: var(--mono); font-size: 10.5px; }
+.blocks { display: flex; gap: 2px; height: 20px; }
+.blocks span { flex: 1; border-radius: 4px; display: flex; align-items: center; justify-content: center; font: 600 9.5px var(--mono); color: #fff; min-width: 0; overflow: hidden; }
+[data-theme="dark"] .blocks span { color: #14172a; }
+.rv0 { background: var(--blue); } .rv1 { background: var(--amber); } .rv2 { background: var(--violet); } .rvcc { background: var(--blue); }
+.blocks .empty { background: var(--sub); border: 1px dashed var(--line2); color: var(--faint); }
+.blocks .zero { background: transparent; border: 0; }
+.rx-buf { min-height: 44px; display: flex; flex-direction: column; gap: 4px; }
+.buf-row { display: flex; align-items: center; gap: 4px; }
+.buf-row .tag { font-size: 10px; color: var(--muted); min-width: 44px; }
+.buf-row .blocks { flex: 1; }
+.rx-meta { margin-top: 7px; font-size: 11.5px; color: var(--muted); display: grid; gap: 3px; }
+.rx-meta b { color: var(--accent); font-family: var(--mono); }
+.dec-box { min-height: 74px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 13px; border-radius: 8px; border: 1px dashed var(--line2); padding: 8px; color: var(--muted); line-height: 1.5; }
+.dec-box.ok { border-style: solid; border-color: var(--green); color: var(--green); background: color-mix(in srgb, var(--green) 9%, var(--card)); font-weight: 600; }
+.dec-box.fail { border-style: solid; border-color: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--card)); }
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.narr-wrap { padding: 12px 18px; border-top: 1px solid var(--line); }
+.narr-wrap h2 { margin: 4px 0; font-size: 15px; }
+.narr-wrap p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>HARQ 基本原理与工作流程: CC 与 IR</h1>
+    <p class="lead">出错的数据包不丢弃, 而是存入接收端缓存, 与重传包做软合并. 切换 <b>跟踪合并 CC</b> / <b>增量冗余 IR</b> 与不同信道质量, 逐轮发送看累计能量、等效码率和译码结果.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-m="cc"><span class="dot"></span>跟踪合并 CC</button>
+      <button class="tab" data-m="ir"><span class="dot"></span>增量冗余 IR</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>发送 → 信道 → 接收端软缓存 → 译码</b><span class="pill" id="statePill">等待发送</span></div>
+      <div class="harq-flow">
+        <div class="stage">
+          <div class="stage-t">发送端 (冗余版本)</div>
+          <div id="txRows" class="tx-rows"></div>
+        </div>
+        <div class="chan">→<br><small>AWGN / 衰落</small><br>→</div>
+        <div class="stage">
+          <div class="stage-t">接收端软缓存 (软合并)</div>
+          <div id="rxBuf" class="rx-buf"></div>
+          <div id="rxMeta" class="rx-meta"></div>
+        </div>
+        <div class="chan">→<br><small>译码</small><br>→</div>
+        <div class="stage dec" id="decStage">
+          <div class="stage-t">译码结果</div>
+          <div id="decBox" class="dec-box">—</div>
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>传输历史</b></div>
+        <table class="tbl" id="histTbl"></table>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>参数与说明</b></div>
+        <div class="ctl" style="border:0;padding:0 0 8px">
+          <label class="fld">信道质量
+            <select id="selQ"><option value="good">好 (一次成功)</option><option value="normal" selected>一般 (需要重传)</option><option value="poor">差 (多次重传)</option></select>
+          </label>
+        </div>
+        <div class="prose" id="note"></div>
+      </div>
+    </div>
+  </div>
+  <div class="narr-wrap" id="narr"></div>
+  <div class="ctl" id="ctl">
+    <button class="btn pri" data-a="send">发送 / 重传下一轮 ›</button>
+    <button class="btn" data-a="reset">↺ 重置</button>
+    <span class="hint" id="hint"></span>
+  </div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var mode = 'cc', quality = 'normal';
+  var MAXATT = 4;
+  var NEED = {
+    good:   { cc: 1, ir: 1 },
+    normal: { cc: 3, ir: 2 },
+    poor:   { cc: 5, ir: 3 }
+  };
+  var st = { att: 0, done: false, success: false, log: [] };
+
+  function rateOf(a) {
+    if (mode === 'cc') return '3/4';
+    return ['3/4', '3/8', '1/4'][Math.min(a, 3) - 1] || '1/4';
+  }
+  function energyOf(a) {
+    var db = 10 * Math.log10(a);
+    return (a === 1 ? '0' : '+' + db.toFixed(1)) + ' dB';
+  }
+  function reset() { st = { att: 0, done: false, success: false, log: [] }; render(); }
+
+  function send() {
+    if (st.done) return;
+    st.att++;
+    var rv = mode === 'ir' ? 'RV' + Math.min(st.att - 1, 2) : 'copy';
+    var need = NEED[quality][mode];
+    var ok = st.att >= need;
+    st.log.push({ att: st.att, rv: rv, rate: rateOf(st.att), energy: energyOf(st.att), ok: ok });
+    if (ok) { st.done = true; st.success = true; }
+    else if (st.att >= MAXATT && need > MAXATT) { st.done = true; st.success = false; }
+    render();
+  }
+
+  function blocksHTML(active, att) {
+    // 3 segments of mother code: RV0, RV1, RV2; CC always shows RV0-like identical copy
+    var labels = ['RV0', 'RV1', 'RV2'];
+    var classes = ['rv0', 'rv1', 'rv2'];
+    if (mode === 'cc') {
+      return '<span class="rvcc">相同副本 ×' + att + '</span>';
+    }
+    var html = '';
+    for (var i = 0; i < 3; i++) {
+      var on = i < att;
+      html += '<span class="' + (on ? classes[i] : 'empty') + '">' + (on ? labels[i] : '—') + '</span>';
+    }
+    return html;
+  }
+
+  function render() {
+    var need = NEED[quality][mode];
+    // tx rows: show all attempts so far
+    var tx = '';
+    for (var a = 1; a <= MAXATT; a++) {
+      if (a > st.att) break;
+      if (mode === 'cc') {
+        tx += '<div class="tx-row"><span class="lbl">第' + a + '轮</span><div class="blocks"><span class="rvcc">原始编码比特 (相同副本)</span></div></div>';
+      } else {
+        var rvIdx = a - 1;
+        var rvs = ['RV0 (系统位+部分校验)', 'RV1 (额外校验)', 'RV2 (剩余校验)'];
+        tx += '<div class="tx-row"><span class="lbl">第' + a + '轮</span><div class="blocks">' +
+          (rvIdx === 0 ? '<span class="rv0">RV0</span>' : '<span class="rv0">RV0</span><span class="rv1">RV1</span><span class="rv2">' + (rvIdx >= 2 ? 'RV2' : '—') + '</span>') +
+          '</div></div><div class="tx-row"><span class="lbl"></span><span class="muted" style="font-size:10.5px">' + rvs[rvIdx] + '</span></div>';
+      }
+    }
+    if (!tx) tx = '<div class="muted" style="font-size:12px">还没有发送. 点击下方按钮发送第 1 轮.</div>';
+    $('#txRows').innerHTML = tx;
+
+    // rx buffer
+    var rx = '';
+    if (st.att === 0) {
+      rx = '<div class="muted" style="font-size:12px">缓存为空</div>';
+    } else if (mode === 'cc') {
+      rx = '<div class="buf-row"><span class="tag">软缓存</span><div class="blocks"><span class="rvcc">副本 1</span>' +
+        (st.att >= 2 ? '<span class="rvcc">副本 2</span>' : '') +
+        (st.att >= 3 ? '<span class="rvcc">副本 3</span>' : '') +
+        (st.att >= 4 ? '<span class="rvcc">副本 4</span>' : '') + '</div></div>';
+    } else {
+      rx = '<div class="buf-row"><span class="tag">软缓存</span><div class="blocks">' + blocksHTML(null, st.att) + '</div></div>';
+    }
+    $('#rxBuf').innerHTML = rx;
+    var rate = st.att ? rateOf(st.att) : '—';
+    var energy = st.att ? energyOf(st.att) : '—';
+    $('#rxMeta').innerHTML =
+      '<div>合并后等效码率: <b>' + rate + '</b></div>' +
+      '<div>累计接收能量: <b>' + energy + '</b></div>' +
+      '<div>重传内容: <b>' + (mode === 'cc' ? '同一副本' : '不同冗余版本') + '</b></div>';
+
+    // decode box
+    var dec = $('#decBox');
+    dec.className = 'dec-box';
+    if (st.att === 0) { dec.textContent = '等待第 1 轮发送'; $('#statePill').className = 'pill'; $('#statePill').textContent = '等待发送'; }
+    else if (st.success) {
+      dec.className = 'dec-box ok';
+      dec.innerHTML = '✓ 译码成功<br><small>ACK 已发送 · 共 ' + st.att + ' 轮</small>';
+      $('#statePill').className = 'pill ok'; $('#statePill').textContent = 'ACK · 成功';
+    } else if (st.done) {
+      dec.className = 'dec-box fail';
+      dec.innerHTML = '✗ 达到最大重传次数 ' + MAXATT + '<br><small>仍未译码成功</small>';
+      $('#statePill').className = 'pill bad'; $('#statePill').textContent = 'NACK · 失败';
+    } else {
+      dec.innerHTML = '✗ 译码失败<br><small>NACK → 请求重传</small>';
+      $('#statePill').className = 'pill warn'; $('#statePill').textContent = 'NACK · 等待重传';
+    }
+
+    // history table
+    var rows = '<tr><th>轮次</th><th>发送内容</th><th>合并后码率</th><th>累计能量</th><th>译码</th></tr>';
+    st.log.forEach(function (x) {
+      rows += '<tr><td>' + x.att + '</td><td>' + (mode === 'cc' ? '相同副本' : x.rv) + '</td><td>' + x.rate + '</td><td>' + x.energy + '</td><td>' +
+        (x.ok ? '<span class="pill ok">ACK ✓</span>' : '<span class="pill bad">NACK ✗</span>') + '</td></tr>';
+    });
+    if (!st.log.length) rows += '<tr><td colspan="5" class="faint">暂无记录</td></tr>';
+    $('#histTbl').innerHTML = rows;
+
+    // note / narrative
+    var note;
+    if (mode === 'cc') {
+      note = '<p><b>跟踪合并 CC (Chasing Combining)</b>: 每次重传都是原始编码比特的<b>相同副本</b>. 接收端按最大比合并原则把多次副本软合并, 累计接收能量随重传次数增加: 1 份 0 dB, 2 份 +3 dB, 3 份 +4.8 dB, 4 份 +6 dB.</p>' +
+        '<p>因为每次携带的是相同比特, 等效码率始终不变 (这里 3/4), 增益只来自<b>累积信噪比</b>, 没有额外编码增益.</p>';
+    } else {
+      note = '<p><b>增量冗余 IR (Incremental Redundancy)</b>: 基于低速率母亲码 (1/4), 把编码输出打孔成多个<b>冗余版本</b> RV0, RV1, RV2. 首次只发 RV0 得到 3/4 高速率; 译码失败后重传 RV1, 与缓存软合并后等效码率降到 3/8; 再重传 RV2 后降到 1/4.</p>' +
+        '<p>IR 除了累积接收能量外, 每次重传还带来<b>额外编码增益</b>, 因此在相同信道质量下通常比 CC 更早译码成功.</p>';
+    }
+    $('#note').innerHTML = note;
+
+    var nr;
+    if (st.att === 0) {
+      nr = { title: '准备发送', text: '选择跟踪合并 CC 或增量冗余 IR, 再点击 "发送 / 重传下一轮". 信道质量决定需要几次重传才能译码成功; 失败时接收端不会丢弃出错包, 而是把软信息存入缓存等待合并.', key: 'HARQ = ARQ (重传) + FEC (前向纠错) + 软合并缓存.' };
+    } else if (st.success) {
+      nr = { title: '第 ' + st.att + ' 轮译码成功', text: (mode === 'cc'
+        ? '第 ' + st.att + ' 轮把相同副本与缓存中的 ' + (st.att - 1) + ' 份副本做最大比合并, 累计能量 ' + energyOf(st.att) + ' 后成功译码, 等效码率仍为 3/4. 发送端收到 ACK, 可以发送下一个新数据包.'
+        : '第 ' + st.att + ' 轮收到 ' + 'RV' + Math.min(st.att - 1, 2) + ', 与之前缓存合并后等效码率降到 ' + rateOf(st.att) + ', 累计能量 ' + energyOf(st.att) + ' 并叠加编码增益, 译码成功并返回 ACK.') +
+        ' 本次共用了 ' + st.att + ' 次传输.', key: 'HARQ 用重传换取可靠性; 实际吞吐率 = 成功比特数 / (传输次数 × 时频资源).' };
+    } else if (st.done) {
+      nr = { title: '第 ' + MAXATT + ' 轮仍失败', text: '在 "差" 信道下, CC 每次只重传相同副本, 等效码率始终 3/4, 即使累计 4 份能量仍不足以译码. 这正是 IR 的优势: IR 通过降低等效码率带来编码增益, 往往更早成功.', key: 'CC 只有能量累积增益; IR 同时有能量累积 + 编码增益.' };
+    } else {
+      nr = { title: '第 ' + st.att + ' 轮: NACK, 准备重传', text: (mode === 'cc'
+        ? '本轮发送原始编码比特副本, 译码失败. 接收端把这一轮的软信息保存在缓存中, 返回 NACK. 下次重传同一副本后, 接收端会把它与缓存做最大比合并 (能量增加, 码率不变). 当前累计能量 ' + energyOf(st.att) + '.'
+        : '本轮发送 ' + 'RV' + Math.min(st.att - 1, 2) + ', 译码失败. 接收端保存软信息并返回 NACK. 下次发送新的冗余版本, 与缓存合并后码率会从 ' + rateOf(st.att) + ' 降低到 ' + rateOf(st.att + 1) + '.') +
+        ' 当前等效码率 ' + rateOf(st.att) + '.', key: '软合并把"丢弃重传"变成"能量/编码冗余累积".' };
+    }
+    $('#narr').innerHTML = '<div class="meta"><span>' + (mode === 'cc' ? '跟踪合并 CC' : '增量冗余 IR') + ' · 信道 ' + ({ good: '好', normal: '一般', poor: '差' }[quality]) + '</span><span class="badge">第 ' + st.att + ' / ' + MAXATT + ' 轮</span></div>' +
+      '<h2>' + nr.title + '</h2><p>' + nr.text + '</p><div class="key"><b>要点</b>' + nr.key + '</div>';
+
+    var btn = $('#ctl').querySelector('[data-a="send"]');
+    var finished = st.done || (st.success);
+    btn.disabled = finished;
+    btn.textContent = finished ? (st.success ? '已成功 ✓' : '已达最大轮次') : (st.att === 0 ? '发送第 1 轮 ›' : '重传下一轮 ›');
+    $('#hint').textContent = 'CC: 相同副本 · 码率不变    IR: 不同冗余版本 · 码率逐步降低';
+    D.fit();
+  }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    mode = b.dataset.m;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    reset();
+  };
+  $('#selQ').onchange = function () { quality = this.value; reset(); };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'send') send();
+    else if (b.dataset.a === 'reset') reset();
+  };
+  render();
+})();
+
+</script>
+</body>
+</html>

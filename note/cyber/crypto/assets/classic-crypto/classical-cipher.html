@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>古典密码实验台</title>
+<style>
+  :root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+  :root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+  [data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+  code { font-family: var(--mono); font-size: .92em; }
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .head { padding: 14px 18px 8px; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+  .head h1 { margin: 2px 0 4px; font-size: 16px; }
+  .lead { margin: 0; color: var(--muted); font-size: 13px; }
+  .controls { padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--sub); display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .ctl input[type=range] { width: 120px; accent-color: var(--accent); }
+  .ctl select, .ctl input[type=number], .ctl input[type=text] { font: 12.5px var(--mono); padding: 3px 6px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 6px; }
+  .ctl input[type=text] { width: 8.5em; }
+  .ctl select:focus, .ctl input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .ctl output { min-width: 1.6em; text-align: center; font: 600 13px var(--mono); color: var(--text); }
+  .modes { display: inline-flex; gap: 4px; padding: 2px; border-radius: 9px; background: var(--card); border: 1px solid var(--line); }
+  .btn { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 7px; cursor: pointer; }
+  .btn:hover { color: var(--accent); }
+  .btn.on { background: var(--hl); color: var(--accent); font-weight: 600; }
+  textarea { width: 100%; resize: vertical; min-height: 48px; font: 13px/1.6 var(--mono); padding: 6px 8px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; }
+  .keypane { font-size: 12px; color: var(--muted); }
+  .keypane .hint { color: var(--muted); }
+  .keypane .err { color: var(--red); }
+  .body { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 12px; padding: 12px 18px 6px; }
+  @media (max-width: 760px) { .body { grid-template-columns: minmax(0, 1fr); } }
+  .pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .pane-t { font-size: 12px; color: var(--muted); margin-bottom: 7px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .pane-t b { color: var(--text); font-weight: 600; }
+  .pane-t .right { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .io { margin-bottom: 7px; }
+  .io .lab { font-size: 11px; color: var(--muted); margin-bottom: 2px; display: flex; flex-wrap: wrap; gap: 4px 8px; }
+  .io .val { font: 12px/1.7 var(--mono); padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--text); word-break: break-all; min-height: 34px; }
+  .io.ct .val { color: var(--green); }
+  .io.dec .val { color: var(--accent); }
+  .meta { font-size: 11.5px; color: var(--muted); line-height: 1.7; margin-top: 4px; }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 520px) { .charts { grid-template-columns: 1fr; } }
+  .chart { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px 5px; min-width: 0; }
+  .chart .ct { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .bars { display: flex; align-items: flex-end; gap: 1.5px; height: 112px; border-bottom: 1px solid var(--line2); padding-top: 4px; }
+  .bar-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+  .bar { width: 100%; max-width: 8px; border-radius: 2px 2px 0 0; min-height: 1px; }
+  .bars.plain .bar { background: var(--accent); }
+  .bars.cipher .bar { background: var(--green); }
+  .lbls { display: flex; gap: 1.5px; margin-top: 3px; }
+  .lbls span { flex: 1; min-width: 0; text-align: center; font: 8px var(--mono); color: var(--muted); }
+  .icline { font-size: 11.5px; color: var(--muted); line-height: 1.7; margin-top: 6px; }
+  .icline b { font-family: var(--mono); color: var(--text); }
+  .foot { padding: 8px 18px 12px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">CLASSICAL CIPHER LAB</div>
+    <h1>古典密码实验台</h1>
+    <p class="lead">切换凯撒, 仿射与维吉尼亚密码, 调整密钥观察密文, 并对比明密文的字母频率分布与重合指数 <code>IC</code>.</p>
+  </div>
+  <div class="controls">
+    <div class="row">
+      <span class="modes" id="modes">
+        <button class="btn on" data-mode="caesar">凯撒</button>
+        <button class="btn" data-mode="affine">仿射</button>
+        <button class="btn" data-mode="vigenere">维吉尼亚</button>
+      </span>
+      <span class="keypane" id="keypane"></span>
+    </div>
+    <textarea id="text" spellcheck="false" rows="2">CRYPTOGRAPHY IS THE PRACTICE AND STUDY OF TECHNIQUES FOR SECURE COMMUNICATION IN THE PRESENCE OF ADVERSARIES AND IT HAS A LONG HISTORY DATING BACK TO ANCIENT TIMES</textarea>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>加密与解密</b><span class="right" id="keydesc"></span></div>
+      <div class="io"><div class="lab">明文 (A-Z 以外的字符保持不变)</div><div class="val" id="plainOut"></div></div>
+      <div class="io ct"><div class="lab">密文</div><div class="val" id="cipherOut"></div></div>
+      <div class="io dec"><div class="lab">解密结果</div><div class="val" id="decOut"></div></div>
+      <div class="meta" id="meta"></div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>字母频率与重合指数</b><span class="right" id="icline"></span></div>
+      <div class="charts">
+        <div class="chart">
+          <div class="ct">明文频率</div>
+          <div class="bars plain" id="plainBars"></div>
+          <div class="lbls" id="plainLbls"></div>
+        </div>
+        <div class="chart">
+          <div class="ct">密文频率</div>
+          <div class="bars cipher" id="cipherBars"></div>
+          <div class="lbls" id="cipherLbls"></div>
+        </div>
+      </div>
+      <div class="icline">重合指数 <code>IC = Σ nᵢ(nᵢ−1) / (N(N−1))</code>. 英语自然文本约 <b>0.066</b>, 均匀随机文本约 <b>0.0385</b>. 单表代换保持频率分布形状不变; 多表代换把频率"摊平".</div>
+    </div>
+  </div>
+  <div class="foot">古典密码只适合理解原理: 现代密码要求足够的密钥空间, 非周期/随机化的变换以及抵抗选择明文/选择密文攻击的能力. 这里只处理英文 26 个字母, 不改变空格和标点.</div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    root.dataset.theme = (s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  theme();
+  if (P) new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var VALID_A = [1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25];
+  var mode = 'caesar';
+  var caesarK = 3, affA = 7, affB = 21, vigKey = 'LEMON';
+
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function inv26(a) {
+    for (var x = 1; x < 26; x++) if ((a * x) % 26 === 1) return x;
+    return -1;
+  }
+  function up(s) { return s.toUpperCase(); }
+  function caesarEnc(s, k) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 65 && c <= 90) out += String.fromCharCode((c - 65 + k) % 26 + 65);
+      else if (c >= 97 && c <= 122) out += String.fromCharCode((c - 97 + k) % 26 + 65);
+      else out += s[i];
+    }
+    return out;
+  }
+  function caesarDec(s, k) { return caesarEnc(s, mod(-k, 26)); }
+  function affineEnc(s, a, b) {
+    var out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 65 && c <= 90) out += String.fromCharCode((a * (c - 65) + b) % 26 + 65);
+      else if (c >= 97 && c <= 122) out += String.fromCharCode((a * (c - 97) + b) % 26 + 65);
+      else out += s[i];
+    }
+    return out;
+  }
+  function affineDec(s, a, b) {
+    var ai = inv26(a), out = '';
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 65 && c <= 90) out += String.fromCharCode(mod(ai * ((c - 65) - b), 26) + 65);
+      else if (c >= 97 && c <= 122) out += String.fromCharCode(mod(ai * ((c - 97) - b), 26) + 65);
+      else out += s[i];
+    }
+    return out;
+  }
+  function cleanKey(k) {
+    var out = '';
+    for (var i = 0; i < k.length; i++) {
+      var c = k.charCodeAt(i);
+      if (c >= 65 && c <= 90) out += k[i];
+      else if (c >= 97 && c <= 122) out += String.fromCharCode(c - 32);
+    }
+    return out;
+  }
+  function vigenereEnc(s, key) {
+    var out = '', ki = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) {
+        var base = c >= 97 ? 97 : 65;
+        var k = key.charCodeAt(ki % key.length) - 65;
+        out += String.fromCharCode((c - base + k) % 26 + 65);
+        ki++;
+      } else out += s[i];
+    }
+    return out;
+  }
+  function vigenereDec(s, key) {
+    var out = '', ki = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if ((c >= 65 && c <= 90) || (c >= 97 && c <= 122)) {
+        var base = c >= 97 ? 97 : 65;
+        var k = key.charCodeAt(ki % key.length) - 65;
+        out += String.fromCharCode(mod(c - base - k, 26) + 65);
+        ki++;
+      } else out += s[i];
+    }
+    return out;
+  }
+  function freq(s) {
+    var arr = new Array(26).fill(0), total = 0;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      if (c >= 65 && c <= 90) { arr[c - 65]++; total++; }
+      else if (c >= 97 && c <= 122) { arr[c - 97]++; total++; }
+    }
+    return { arr: arr, total: total };
+  }
+  function icOf(arr, total) {
+    if (total < 2) return 0;
+    var sum = 0;
+    for (var i = 0; i < 26; i++) sum += arr[i] * (arr[i] - 1);
+    return sum / (total * (total - 1));
+  }
+  function renderBars(el, arr, max) {
+    var html = '';
+    for (var i = 0; i < 26; i++) {
+      var h = max > 0 ? Math.max(1.5, arr[i] / max * 100) : 1.5;
+      html += '<div class="bar-wrap" title="' + String.fromCharCode(65 + i) + ': ' + arr[i] + '"><div class="bar" style="height:' + h.toFixed(1) + '%"></div></div>';
+    }
+    el.innerHTML = html;
+  }
+
+  function keyControls() {
+    var html = '';
+    if (mode === 'caesar') {
+      html = '<label class="ctl">移位数 k <input id="caesarK" type="range" min="0" max="25" value="' + caesarK + '"><output id="caesarKVal">' + caesarK + '</output></label>';
+    } else if (mode === 'affine') {
+      var opts = '';
+      VALID_A.forEach(function (a) { opts += '<option value="' + a + '"' + (a === affA ? ' selected' : '') + '>' + a + '</option>'; });
+      html = '<label class="ctl">a <select id="affA">' + opts + '</select></label>' +
+             '<label class="ctl">b <input id="affB" type="range" min="0" max="25" value="' + affB + '"><output id="affBVal">' + affB + '</output></label>' +
+             '<span class="hint">要求 gcd(a, 26) = 1, φ(26) = 12 个可选 a</span>';
+    } else {
+      html = '<label class="ctl">密钥 (字母) <input id="vigKey" type="text" value="' + vigKey + '" spellcheck="false"></label><span class="hint">密钥循环使用; 长度即周期</span>';
+    }
+    $('keypane').innerHTML = html;
+    if (mode === 'caesar') {
+      $('caesarK').oninput = function () { caesarK = +this.value; $('caesarKVal').textContent = caesarK; render(); };
+    } else if (mode === 'affine') {
+      $('affA').onchange = function () { affA = +this.value; render(); };
+      $('affB').oninput = function () { affB = +this.value; $('affBVal').textContent = affB; render(); };
+    } else {
+      $('vigKey').oninput = function () { vigKey = this.value; render(); };
+    }
+  }
+
+  function render() {
+    var text = up($('text').value);
+    var ct = '', dec = '', keydesc = '', meta = '';
+    if (mode === 'caesar') {
+      ct = caesarEnc(text, caesarK); dec = caesarDec(ct, caesarK);
+      keydesc = 'k = ' + caesarK;
+      meta = '密钥空间只有 26, 穷举即可破解; 对较长密文也可用频率分析.';
+    } else if (mode === 'affine') {
+      ct = affineEnc(text, affA, affB); dec = affineDec(ct, affA, affB);
+      keydesc = 'a = ' + affA + ', b = ' + affB + ', a⁻¹ = ' + inv26(affA) + ' mod 26';
+      meta = '密钥空间 φ(26)×26 = 12×26 = 312; 已知两组明密文字母即可解出 a, b 并攻击.';
+    } else {
+      var key = cleanKey(vigKey);
+      if (!key) {
+        $('keydesc').textContent = '';
+        $('plainOut').textContent = text;
+        $('cipherOut').innerHTML = '<span style="color:var(--red)">密钥需要至少包含一个英文字母</span>';
+        $('decOut').textContent = '';
+        $('meta').textContent = '';
+        $('icline').textContent = '';
+        return;
+      }
+      ct = vigenereEnc(text, key); dec = vigenereDec(ct, key);
+      keydesc = '密钥 ' + key + ' (周期 ' + key.length + ')';
+      meta = '每个密钥位置相当于一套凯撒移位; 密钥重复使密文可按周期分列做频率分析 (Kasiski 检验/指数重合).';
+    }
+    $('keydesc').textContent = keydesc;
+    $('plainOut').textContent = text || '(空)';
+    $('cipherOut').textContent = ct || '(空)';
+    $('decOut').textContent = dec || '(空)';
+    $('meta').textContent = meta + ' 解密校验: ' + (dec === text ? '通过' : '失败');
+
+    var fp = freq(text), fc = freq(ct);
+    var max = Math.max.apply(null, fp.arr.concat(fc.arr));
+    renderBars($('plainBars'), fp.arr, max);
+    renderBars($('cipherBars'), fc.arr, max);
+    var labels = '';
+    for (var i = 0; i < 26; i++) labels += '<span>' + String.fromCharCode(65 + i) + '</span>';
+    $('plainLbls').innerHTML = labels;
+    $('cipherLbls').innerHTML = labels;
+    $('icline').innerHTML = '明文 IC <b>' + icOf(fp.arr, fp.total).toFixed(3) + '</b> / 密文 IC <b>' + icOf(fc.arr, fc.total).toFixed(3) + '</b>';
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('#modes .btn'), function (b) {
+    b.onclick = function () {
+      mode = b.dataset.mode;
+      Array.prototype.forEach.call(document.querySelectorAll('#modes .btn'), function (x) { x.classList.toggle('on', x === b); });
+      keyControls();
+      render();
+    };
+  });
+  $('text').oninput = render;
+  keyControls();
+  render();
+})();
+</script>
+</body>
+</html>

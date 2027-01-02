@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基于导频的信道估计框架</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.readout { display: grid; gap: 5px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.key { font-size: 12.5px; line-height: 1.7; }
+.key code { color: var(--cyan); }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>基于导频的信道估计框架</h1>
+    <p class="lead">在时频网格上插入已知导频; 接收端用 \(\hat{H} = Y_p / X_p\) 做 LS 估计, 再通过频域/时域插值得到所有数据子载波的信道. 调 SNR 和导频图案, 观察估计误差.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-p="discrete"><span class="dot"></span>离散分布导频</button>
+      <button class="tab" data-p="block"><span class="dot"></span>块状导频</button>
+      <button class="tab" data-p="comb"><span class="dot"></span>梳状导频</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>时频资源网格</b><span class="legend">
+          <span class="sw"><i style="background:var(--amber)"></i>导频 RE</span>
+          <span class="sw"><i style="background:var(--accent)"></i>数据 RE</span>
+          <span class="sw"><i style="background:var(--green)"></i>均衡后数据</span>
+        </span></div>
+        <canvas id="cvGrid" style="height:265px"></canvas>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>估计结果</b><span class="pill" id="snrPill"></span></div>
+        <div class="ctl" style="border:0;padding:0 0 8px">
+          <label class="fld">SNR <input type="range" id="rngSnr" min="0" max="30" value="16"><span class="val" id="vSnr">16 dB</span></label>
+          <button class="btn" id="btnCh">↻ 新信道</button>
+        </div>
+        <div class="readout" id="estInfo"></div>
+        <div class="key" id="formula"></div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>选中符号 t = <span id="selT">1</span> 的频率响应</b><span class="legend">
+        <span class="sw"><i style="background:var(--blue)"></i>真实 \(|H|\)</span>
+        <span class="sw"><i style="background:var(--amber)"></i>导频 LS 估计</span>
+        <span class="sw"><i style="background:var(--accent)"></i>插值后 \(|\hat{H}|\)</span>
+      </span></div>
+      <canvas id="cvCurve" style="height:175px"></canvas>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var T = 6, K = 12;
+  var pattern = 'discrete', snr = 16, seed = 5, step = 0, tSel = 1;
+  var Xp = [];
+  (function () {
+    var r = D.rng(99);
+    for (var t = 0; t < T; t++) { Xp.push([]); for (var k = 0; k < K; k++) { var re = r() > 0.5 ? 1 : -1, im = r() > 0.5 ? 1 : -1; Xp[t].push([re / Math.SQRT2, im / Math.SQRT2]); } }
+  })();
+  var H, Hhat, LS, noise;
+  function isPilot(pat, t, k) {
+    if (pat === 'block') return t === 0 || t === 3;
+    if (pat === 'comb') return k % 3 === 0;
+    return t % 2 === 0 && k % 3 === 0;
+  }
+  function cdiv(a, b) { var d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; }
+  function mag(z) { return Math.hypot(z[0], z[1]); }
+  function makeCh() {
+    var r = D.rng(seed * 977 + 13);
+    var p1 = r() * 6.28, p2 = r() * 6.28, p3 = r() * 6.28;
+    H = []; noise = [];
+    for (var t = 0; t < T; t++) {
+      H.push([]); noise.push([]);
+      for (var k = 0; k < K; k++) {
+        var m = 0.55 + 0.42 * Math.cos(0.52 * k + p1) + 0.22 * Math.cos(1.08 * k + p2);
+        m = D.clamp(m, 0.2, 1.45);
+        m *= 1 + 0.05 * Math.sin(0.9 * t + 0.35 * k + p3);
+        var ph = 0.45 * Math.sin(0.4 * k + p3) + 0.12 * t + 0.25;
+        H[t].push([m * Math.cos(ph), m * Math.sin(ph)]);
+        noise[t].push([0, 0]);
+      }
+    }
+    compute();
+  }
+  function compute() {
+    var lin = Math.pow(10, snr / 10);
+    var sig = 1 / Math.sqrt(2 * lin);
+    var r = D.rng(seed * 37 + snr * 101 + 3);
+    for (var t = 0; t < T; t++) for (var k = 0; k < K; k++) {
+      var u = r() || 0.0001, v = r();
+      var g1 = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      var g2 = Math.sqrt(-2 * Math.log(u)) * Math.sin(2 * Math.PI * v);
+      noise[t][k] = [g1 * sig, g2 * sig];
+    }
+    // raw LS at pilots: Y = Xp*H + V; H_ls = Y / Xp
+    LS = [];
+    Hhat = [];
+    for (var t = 0; t < T; t++) {
+      LS.push([]); Hhat.push([]);
+      for (var k = 0; k < K; k++) {
+        LS[t].push(null); Hhat[t].push(null);
+        if (isPilot(pattern, t, k)) {
+          var x = Xp[t][k], h = H[t][k], n = noise[t][k];
+          var y = [x[0] * h[0] - x[1] * h[1] + n[0], x[0] * h[1] + x[1] * h[0] + n[1]];
+          LS[t][k] = cdiv(y, x);
+        }
+      }
+    }
+    // frequency interpolation on symbols with pilots
+    function interpF(pil, x) {
+      if (x <= pil[0].k) return pil[0].v;
+      if (x >= pil[pil.length - 1].k) return pil[pil.length - 1].v;
+      for (var i = 0; i < pil.length - 1; i++) {
+        if (x >= pil[i].k && x <= pil[i + 1].k) {
+          var a = (x - pil[i].k) / (pil[i + 1].k - pil[i].k);
+          return [pil[i].v[0] + a * (pil[i + 1].v[0] - pil[i].v[0]), pil[i].v[1] + a * (pil[i + 1].v[1] - pil[i].v[1])];
+        }
+      }
+      return pil[pil.length - 1].v;
+    }
+    var pilotSymbols = [];
+    for (var t = 0; t < T; t++) {
+      var pil = [];
+      for (var k = 0; k < K; k++) if (LS[t][k]) pil.push({ k: k, v: LS[t][k] });
+      if (pil.length) {
+        pilotSymbols.push(t);
+        for (var k2 = 0; k2 < K; k2++) Hhat[t][k2] = interpF(pil, k2);
+      }
+    }
+    // time interpolation for symbols without pilots (per subcarrier)
+    for (var k3 = 0; k3 < K; k3++) {
+      var pts = pilotSymbols.map(function (t) { return { t: t, v: Hhat[t][k3] }; });
+      for (var t2 = 0; t2 < T; t2++) {
+        if (LS[t2][k3] || (pilotSymbols.indexOf(t2) >= 0)) continue;
+        if (pts.length === 1) { Hhat[t2][k3] = pts[0].v; continue; }
+        if (t2 <= pts[0].t) { Hhat[t2][k3] = pts[0].v; continue; }
+        if (t2 >= pts[pts.length - 1].t) { Hhat[t2][k3] = pts[pts.length - 1].v; continue; }
+        for (var j = 0; j < pts.length - 1; j++) {
+          if (t2 >= pts[j].t && t2 <= pts[j + 1].t) {
+            var a = (t2 - pts[j].t) / (pts[j + 1].t - pts[j].t);
+            Hhat[t2][k3] = [pts[j].v[0] + a * (pts[j + 1].v[0] - pts[j].v[0]), pts[j].v[1] + a * (pts[j + 1].v[1] - pts[j].v[1])];
+            break;
+          }
+        }
+      }
+    }
+    // MSE on data REs
+    var sum = 0, cnt = 0;
+    for (var t3 = 0; t3 < T; t3++) for (var k4 = 0; k4 < K; k4++) {
+      if (isPilot(pattern, t3, k4)) continue;
+      var dh = Hhat[t3][k4], ht = H[t3][k4];
+      sum += (dh[0] - ht[0]) * (dh[0] - ht[0]) + (dh[1] - ht[1]) * (dh[1] - ht[1]);
+      cnt++;
+    }
+    window._mse = sum / cnt;
+    window._lsErr = pilotMeanErr();
+  }
+  function pilotMeanErr() {
+    var sum = 0, cnt = 0;
+    for (var t = 0; t < T; t++) for (var k = 0; k < K; k++) if (LS[t][k]) {
+      var dh = LS[t][k], ht = H[t][k];
+      sum += (dh[0] - ht[0]) * (dh[0] - ht[0]) + (dh[1] - ht[1]) * (dh[1] - ht[1]); cnt++;
+    }
+    return sum / Math.max(cnt, 1);
+  }
+
+  function heat(c, x, y, w, h, v, token) {
+    var a = D.clamp(v / 1.6, 0, 1);
+    c.fillStyle = D.css('--card');
+    c.fillRect(x, y, w, h);
+    c.fillStyle = D.css(token);
+    c.globalAlpha = 0.12 + 0.78 * a;
+    c.fillRect(x, y, w, h);
+    c.globalAlpha = 1;
+  }
+  function drawGrid() {
+    var o = D.cvs($('#cvGrid')), c = o.c, w = o.w, h = o.h;
+    var padL = 42, padR = 10, padT = 12, padB = 26;
+    var cw = (w - padL - padR) / K, ch = (h - padT - padB) / T;
+    for (var t = 0; t < T; t++) {
+      for (var k = 0; k < K; k++) {
+        var x = padL + k * cw, y = padT + t * ch;
+        var pil = isPilot(pattern, t, k);
+        if (step === 0) {
+          c.fillStyle = D.css('--card'); c.fillRect(x + 1, y + 1, cw - 2, ch - 2);
+          if (pil) { c.fillStyle = D.css('--amber'); c.globalAlpha = 0.32; c.fillRect(x + 1, y + 1, cw - 2, ch - 2); c.globalAlpha = 1; }
+        } else if (step === 1) {
+          heat(c, x + 1, y + 1, cw - 2, ch - 2, mag(H[t][k]), '--blue');
+          if (pil) { c.strokeStyle = D.css('--amber'); c.lineWidth = 1.5; c.strokeRect(x + 2, y + 2, cw - 4, ch - 4); }
+        } else if (step === 2) {
+          c.fillStyle = D.css('--card'); c.fillRect(x + 1, y + 1, cw - 2, ch - 2);
+          if (pil) { c.fillStyle = D.css('--amber'); c.globalAlpha = 0.75; c.fillRect(x + 1, y + 1, cw - 2, ch - 2); c.globalAlpha = 1; }
+          else { c.fillStyle = D.css('--line'); c.globalAlpha = 0.25; c.fillRect(x + 1, y + 1, cw - 2, ch - 2); c.globalAlpha = 1; }
+        } else if (step === 3) {
+          c.fillStyle = D.css('--card'); c.fillRect(x + 1, y + 1, cw - 2, ch - 2);
+          if (pil) {
+            c.fillStyle = D.css('--amber'); c.globalAlpha = 0.35; c.fillRect(x + 1, y + 1, cw - 2, ch - 2); c.globalAlpha = 1;
+            c.strokeStyle = D.css('--amber'); c.lineWidth = 1.5; c.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
+            c.fillStyle = D.css('--amber'); c.beginPath(); c.arc(x + cw / 2, y + ch / 2, 2.4, 0, 7); c.fill();
+          }
+        } else {
+          heat(c, x + 1, y + 1, cw - 2, ch - 2, mag(Hhat[t][k]), step === 5 && !pil ? '--green' : '--accent');
+          if (pil) {
+            c.strokeStyle = D.css('--amber'); c.lineWidth = 1.6; c.strokeRect(x + 1.5, y + 1.5, cw - 3, ch - 3);
+            c.fillStyle = D.css('--card'); c.beginPath(); c.arc(x + cw / 2, y + ch / 2, 3.2, 0, 7); c.fill();
+            c.strokeStyle = D.css('--amber'); c.beginPath(); c.arc(x + cw / 2, y + ch / 2, 3.2, 0, 7); c.stroke();
+          }
+          if (step === 5 && !pil) {
+            c.save(); c.strokeStyle = D.css('--green'); c.lineWidth = 1.6;
+            c.beginPath(); c.moveTo(x + cw / 2 - 4, y + ch / 2); c.lineTo(x + cw / 2 - 1, y + ch / 2 + 3); c.lineTo(x + cw / 2 + 4, y + ch / 2 - 3); c.stroke(); c.restore();
+          }
+        }
+        // pilot P label
+        if (pil && (step === 0 || step === 2)) {
+          D.text(c, 'P', x + cw / 2, y + ch / 2, step === 2 ? D.css('--card') : D.css('--amber'), '700 10px ' + D.css('--mono'), 'center');
+        }
+      }
+    }
+    // frame
+    c.strokeStyle = D.css('--line2'); c.lineWidth = 1; c.strokeRect(padL, padT, K * cw, T * ch);
+    // selected symbol row
+    c.save(); c.strokeStyle = D.css('--cyan'); c.lineWidth = 1.5; c.setLineDash([4, 3]);
+    c.strokeRect(padL - 2, padT + tSel * ch + 1, K * cw + 4, ch - 2); c.restore();
+    for (var t2 = 0; t2 < T; t2++) D.text(c, 't=' + t2, padL - 6, padT + (t2 + 0.5) * ch, t2 === tSel ? D.css('--cyan') : D.css('--faint'), '10.5px ' + D.css('--mono'), 'right');
+    for (var k2 = 0; k2 < K; k2++) D.text(c, String(k2), padL + (k2 + 0.5) * cw, h - padB + 12, D.css('--faint'), '10px ' + D.css('--mono'), 'center');
+    D.text(c, '子载波 k →', padL + K * cw, padT - 4, D.css('--faint'), '10.5px ' + D.css('--font'), 'right');
+  }
+
+  function drawCurve() {
+    var o = D.cvs($('#cvCurve')), c = o.c, w = o.w, h = o.h;
+    var padL = 40, padR = 14, padT = 14, padB = 28;
+    var xOf = function (k) { return padL + k / (K - 1) * (w - padL - padR); };
+    var maxV = 1.7;
+    var yOf = function (v) { return h - padB - D.clamp(v / maxV, 0, 1) * (h - padT - padB); };
+    c.fillStyle = D.css('--card'); c.fillRect(padL, padT, w - padL - padR, h - padT - padB);
+    D.line(c, [[padL, h - padB], [w - padR, h - padB]], D.css('--line2'), 1);
+    D.line(c, [[padL, padT], [padL, h - padB]], D.css('--line2'), 1);
+    for (var yv = 0; yv <= 1.5; yv += 0.5) {
+      var yy = yOf(yv);
+      c.save(); c.strokeStyle = D.css('--line'); c.setLineDash([2, 4]); c.beginPath(); c.moveTo(padL, yy); c.lineTo(w - padR, yy); c.stroke(); c.restore();
+      D.text(c, yv.toFixed(1), padL - 5, yy, D.css('--faint'), '10px ' + D.css('--mono'), 'right');
+    }
+    for (var k = 0; k < K; k++) D.text(c, String(k), xOf(k), h - padB + 12, D.css('--faint'), '10px ' + D.css('--mono'), 'center');
+    D.text(c, '|H|', padL - 5, padT - 5, D.css('--faint'), '10px ' + D.css('--mono'), 'right');
+    var ptsTrue = [], ptsEst = [];
+    for (var k2 = 0; k2 < K; k2++) {
+      ptsTrue.push([xOf(k2), yOf(mag(H[tSel][k2]))]);
+      ptsEst.push([xOf(k2), yOf(mag(Hhat[tSel][k2]))]);
+    }
+    D.line(c, ptsTrue, D.css('--blue'), 2);
+    D.line(c, ptsEst, D.css('--accent'), 2, [5, 3]);
+    for (var k3 = 0; k3 < K; k3++) {
+      if (isPilot(pattern, tSel, k3) && LS[tSel][k3]) {
+        c.save(); c.fillStyle = D.css('--amber');
+        c.beginPath(); c.arc(xOf(k3), yOf(mag(LS[tSel][k3])), 4, 0, 7); c.fill(); c.restore();
+      }
+    }
+    D.text(c, pattern === 'block' ? '块状: 导频只在部分符号全频带出现, 其余符号靠时域插值' :
+           pattern === 'comb' ? '梳状: 每个符号每隔 3 个子载波一个导频, 靠频域插值' :
+           '离散: 时频二维网格插值 (推荐点击某个有导频的行看 LS 点)', padL + 6, padT - 5, D.css('--muted'), '10.5px ' + D.css('--font'), 'left');
+  }
+
+  var STEPS = [
+    { title: '发送端: 在固定时频位置插入已知导频', text: '在 OFDM 时频网格上选择导频图案: <b>块状</b>(整符号全频带导频), <b>梳状</b>(每符号均匀间隔), <b>离散分布</b>(二维网格). 导频符号 \\(X_p\\) 对收发双方已知, 其余位置承载数据. 导频间隔要小于信道相干带宽/相干时间.', key: '导频的作用: 给接收端一个 "已知答案" 的参考点.' },
+    { title: '经过多径信道并叠加噪声', text: '第 \\(m\\) 个 OFDM 符号在子载波 \\(k\\) 上: \\(Y_m(k) = X_m(k)H_m(k) + V_m(k)\\). 背景颜色表示真实信道幅度 \\(|H|\\) (蓝色越深信道越强). 多径使 \\(H\\) 随频率和时间变化, 因此需要估计它.', key: '信道估计的目标: 从接收信号 Y 中把复增益 H 估计出来.' },
+    { title: '接收端 FFT 后提取导频', text: '接收端做完 FFT, 从网格中取出导频位置的接收符号 \\(Y_p\\). 此时已知 \\(X_p\\) 和 \\(Y_p\\), 未知的是 \\(H_p\\) 与噪声.', key: '只有导频位置能直接做估计; 数据位置的信道要从导频插值出来.' },
+    { title: '频域 LS 估计: 直接相除', text: '最小二乘(LS)估计: \\(\\hat{H}_p = \\dfrac{Y_p}{X_p} = H_p + \\dfrac{V_p}{X_p}\\). 每个导频子载波只做一次复数除法, 结构简单、计算量小; 但它没有利用信道统计先验, 噪声大时误差明显.', key: 'LS 的误差直接来自噪声项 \\(V_p/X_p\\) —— 拖动 SNR 滑块观察估计点抖动.' },
+    { title: '插值得到数据子载波信道', text: '对导频位置的 \\(\\hat{H}_p\\) 做<b>频域插值</b>(同一符号内)和<b>时域插值</b>(符号之间), 得到数据位置的 \\(\\hat{H}(k)\\). 导频越密, 估计越准, 但导频开销也越大. 高阶方法(如 MMSE)利用信道自相关与噪声方差, 精度更高但需矩阵运算.', key: '当前平均 MSE = {mse} (dB: {mseDb}); 导频 LS 误差约 {ls}.' },
+    { title: '用信道估计做均衡与解调', text: '数据位置做均衡: \\(\\hat{X} = Y / \\hat{H}\\), 再映射回比特. 绿色标记表示数据 RE 已被信道估计校正. 若估计不准, 均衡会同时放大噪声与干扰, 所以信道估计精度直接影响解调性能.', key: '框架总结: 插导频 → 提取 → LS/MMSE → 插值 → 均衡. 导频越密越准, 开销越大.' }
+  ];
+
+  function showNarr() {
+    var st = STEPS[step];
+    var mse = window._mse || 0, db = 10 * Math.log10(Math.max(mse, 1e-9));
+    var rep = function (t) { return t.replace('{mse}', mse.toFixed(4)).replace('{mseDb}', db.toFixed(1)).replace('{ls}', (window._lsErr || 0).toFixed(4)); };
+    var txt = rep(st.text), key = rep(st.key);
+    $('#narr').innerHTML = '<div class="meta"><span>第 ' + (step + 1) + ' 步 / 共 ' + STEPS.length + ' 步</span><span class="badge">' + (pattern === 'block' ? '块状导频' : pattern === 'comb' ? '梳状导频' : '离散导频') + '</span></div>' +
+      '<h2>' + st.title + '</h2><p>' + txt + '</p><div class="key"><b>要点</b>' + key + '</div>';
+    $('#ctl').innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button><button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<div class="dots">' + STEPS.map(function (_, k) { return '<button data-i="' + k + '"' + (k === step ? ' class="on"' : k < step ? ' class="done"' : '') + '></button>'; }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button><span class="hint"><kbd>←</kbd><kbd>→</kbd>切换步骤</span>';
+    $('#ctl').querySelector('[data-a="prev"]').disabled = step === 0;
+    $('#ctl').querySelector('[data-a="next"]').disabled = step === STEPS.length - 1;
+    D.fit();
+  }
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i != null) step = +b.dataset.i;
+    else if (b.dataset.a === 'next') step = Math.min(STEPS.length - 1, step + 1);
+    else if (b.dataset.a === 'prev') step = Math.max(0, step - 1);
+    else if (b.dataset.a === 'reset') step = 0;
+    drawAll(); showNarr();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    step = D.clamp(step + (e.key === 'ArrowRight' ? 1 : -1), 0, STEPS.length - 1);
+    drawAll(); showNarr();
+  });
+
+  function drawAll() {
+    $('#vSnr').textContent = snr + ' dB';
+    $('#selT').textContent = tSel;
+    var mse = window._mse || 0, db = 10 * Math.log10(Math.max(mse, 1e-9));
+    var lin = Math.pow(10, snr / 10);
+    $('#snrPill').textContent = 'SNR ' + snr + ' dB';
+    var nPil = 0;
+    for (var t = 0; t < T; t++) for (var k = 0; k < K; k++) if (isPilot(pattern, t, k)) nPil++;
+    $('#estInfo').innerHTML =
+      '<div class="row"><span>导频图案</span><b>' + (pattern === 'block' ? '块状 (t=0,3 全频带)' : pattern === 'comb' ? '梳状 (k=0,3,6,9)' : '离散 (t=0,2,4; k=0,3,6,9)') + '</b></div>' +
+      '<div class="row"><span>导频开销</span><b>' + (nPil / (T * K) * 100).toFixed(1) + '% (' + nPil + '/' + (T * K) + ' RE)</b></div>' +
+      '<div class="row"><span>数据 RE 平均 MSE</span><b>' + mse.toFixed(4) + ' (' + db.toFixed(1) + ' dB)</b></div>' +
+      '<div class="row"><span>导频 LS 平均误差</span><b>' + (window._lsErr || 0).toFixed(4) + '</b></div>' +
+      '<div class="row"><span>信噪比 \\(\\sigma^2\\)</span><b>' + (1 / lin).toFixed(4) + '</b></div>';
+    $('#formula').innerHTML = '<b>LS 估计公式</b> \\(\\hat{H}_p = X_p^{-1} Y_p = H_p + \\dfrac{V_p}{X_p}\\). 这里 \\(|X_p|=1\\), 所以 LS 的均方误差约等于噪声方差 \\(\\sigma^2 = ' + (1 / lin).toFixed(4) + '\\); 插值还会引入额外误差, 因此数据位置 MSE 略大于 \\(\\sigma^2\\).';
+    drawGrid(); drawCurve();
+    D.fit();
+  }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    pattern = b.dataset.p;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    tSel = pattern === 'block' ? 1 : 2;
+    compute(); drawAll(); showNarr();
+  };
+  var applySnrRaf = D.raf(function () { compute(); drawAll(); });
+  $('#rngSnr').oninput = function () { snr = +this.value; applySnrRaf(); };
+  $('#btnCh').onclick = function () { seed = (seed * 131 + 17) % 100000; makeCh(); drawAll(); };
+  $('#cvGrid').onclick = function (e) {
+    var r = this.getBoundingClientRect();
+    var y = e.clientY - r.top;
+    var t = Math.floor((y - 12) / ((r.height - 38) / T));
+    if (t >= 0 && t < T) { tSel = t; drawAll(); }
+  };
+  document.addEventListener('themechange', function () { drawGrid(); drawCurve(); });
+  addEventListener('resize', function () { drawGrid(); drawCurve(); });
+
+  makeCh(); drawAll(); showNarr();
+})();
+
+</script>
+</body>
+</html>

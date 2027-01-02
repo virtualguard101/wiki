@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RSA 演算示例</title>
+<style>
+  :root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+  :root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+  [data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+  code { font-family: var(--mono); font-size: .92em; }
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .head { padding: 14px 18px 8px; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+  .head h1 { margin: 2px 0 4px; font-size: 16px; }
+  .lead { margin: 0; color: var(--muted); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--sub); }
+  .ctl { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--muted); }
+  .ctl input { width: 4.6em; font: 12.5px var(--mono); padding: 3px 6px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 6px; }
+  .ctl input:focus { outline: none; border-color: var(--accent); }
+  .presets { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .btn { border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 8px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn.on { border-color: var(--accent); color: var(--accent); background: var(--hl); }
+  .err { width: 100%; font-size: 12px; color: var(--red); min-height: 0; }
+  .err:empty { display: none; }
+  .body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 12px; padding: 12px 18px 6px; }
+  @media (max-width: 720px) { .body { grid-template-columns: minmax(0, 1fr); } }
+  .pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .pane-t { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .pane-t b { color: var(--text); font-weight: 600; }
+  .steps { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
+  .step { display: flex; gap: 7px; align-items: baseline; padding: 4px 7px; border-left: 2px solid var(--line2); background: var(--card); border-radius: 0 7px 7px 0; }
+  .step .n { color: var(--muted); font: 11px var(--mono); flex: none; }
+  .step b { font-family: var(--mono); font-weight: 600; color: var(--text); }
+  .step.hi { border-left-color: var(--accent); }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 9px; }
+  .key { border: 1px solid var(--line2); border-radius: 9px; padding: 6px 8px; background: var(--card); }
+  .key .kt { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .key .kv { font: 600 13px var(--mono); word-break: break-all; }
+  .key.pub { border-color: color-mix(in srgb, var(--accent) 55%, var(--line2)); }
+  .key.pub .kv { color: var(--accent); }
+  .key.priv { border-color: color-mix(in srgb, var(--amber) 55%, var(--line2)); }
+  .key.priv .kv { color: var(--amber); }
+  .calc { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; padding: 4px 7px; border-radius: 7px; background: var(--card); border: 1px solid var(--line); }
+  .row .tag { font-size: 11px; color: var(--muted); min-width: 4.2em; }
+  .row b { font-family: var(--mono); font-weight: 600; }
+  .row.enc b { color: var(--cyan); }
+  .row.dec b { color: var(--green); }
+  .tabs { display: inline-flex; gap: 4px; margin: 8px 0 4px; padding: 2px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); }
+  .tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; padding: 2px 8px; border-radius: 6px; cursor: pointer; }
+  .tab.on { background: var(--hl); color: var(--accent); font-weight: 600; }
+  table.trace { width: 100%; border-collapse: collapse; font: 11px var(--mono); }
+  table.trace th, table.trace td { padding: 2px 3px; text-align: center; border-bottom: 1px solid var(--line); }
+  table.trace th { color: var(--muted); font-weight: 500; }
+  table.trace tr:last-child td { border-bottom: 0; color: var(--accent); }
+  .note { font-size: 11.5px; color: var(--muted); line-height: 1.65; margin-top: 5px; }
+  details.crt { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 5px 8px; font-size: 12px; }
+  details.crt summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  details.crt .crt-body { margin-top: 5px; font-family: var(--mono); font-size: 11px; line-height: 1.8; color: var(--muted); }
+  details.crt .crt-body b { color: var(--text); }
+  .foot { padding: 8px 18px 12px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">RSA WORKBENCH</div>
+    <h1>RSA 演算示例 (小数字演示)</h1>
+    <p class="lead">选择两个素数 <code>p, q</code>, 公钥指数 <code>e</code> 与明文 <code>m</code>, 观察密钥生成, 快速幂加解密与 <code>ed ≡ 1 (mod φ(n))</code> 的作用.</p>
+  </div>
+  <div class="controls">
+    <label class="ctl">p <input id="p" type="number" value="61" min="2" max="1000"></label>
+    <label class="ctl">q <input id="q" type="number" value="53" min="2" max="1000"></label>
+    <label class="ctl">e <input id="e" type="number" value="17" min="2" max="999999"></label>
+    <label class="ctl">m <input id="m" type="number" value="65" min="0"></label>
+    <div class="presets">
+      <button class="btn" data-p="61" data-q="53" data-e="17" data-m="65">经典 61, 53</button>
+      <button class="btn" data-p="17" data-q="19" data-e="5" data-m="65">小数字 17, 19</button>
+      <button class="btn" data-p="5" data-q="11" data-e="3" data-m="7">更小 5, 11</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>① 密钥生成</b><span>公钥 (n, e), 私钥 d</span></div>
+      <div class="steps" id="keygen"></div>
+      <div class="keys" id="keys"></div>
+      <div class="note">RSA 正确性来自欧拉定理: 当 <code>m</code> 与 <code>n</code> 互素时, <code>c^d ≡ m^(ed) ≡ m^(1+kφ(n)) ≡ m (mod n)</code>; 即使不互素, 用中国剩余定理分别看模 <code>p</code> 与模 <code>q</code> 也成立.</div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>② 加密与解密</b><span>快速幂: 平方-乘</span></div>
+      <div class="calc" id="calc"></div>
+      <div class="tabs" id="tabs">
+        <button class="tab on" data-kind="enc">加密幂 e</button>
+        <button class="tab" data-kind="dec">解密幂 d</button>
+      </div>
+      <div id="trace"></div>
+      <details class="crt">
+        <summary>CRT 加速解密 (Mod p, q 分别计算再合并)</summary>
+        <div class="crt-body" id="crt"></div>
+      </details>
+    </div>
+  </div>
+  <div class="foot">这里使用的是教科书 RSA (无填充, 确定性), 只用于理解数论关系; 实际系统必须使用 OAEP 等随机化填充与足够大的密钥 (如 2048/3072 比特), 且同一明文加密两次应得到不同密文.</div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    root.dataset.theme = (s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  theme();
+  if (P) new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+
+  var $ = function (id) { return document.getElementById(id); };
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
+  function isPrime(n) {
+    if (!Number.isInteger(n) || n < 2) return false;
+    if (n < 4) return true;
+    if (n % 2 === 0) return false;
+    for (var i = 3; i * i <= n; i += 2) if (n % i === 0) return false;
+    return true;
+  }
+  function egcd(a, b) {
+    var oldR = a, r = b, oldS = 1, s = 0, oldT = 0, t = 1;
+    while (r !== 0) {
+      var q = Math.floor(oldR / r);
+      var nr = oldR - q * r; oldR = r; r = nr;
+      var ns = oldS - q * s; oldS = s; s = ns;
+      var nt = oldT - q * t; oldT = t; t = nt;
+    }
+    return { g: oldR, x: oldS, y: oldT };
+  }
+  function powmod(a, e, n) {
+    var r = 1 % n;
+    a = mod(a, n);
+    while (e > 0) {
+      if (e & 1) r = (r * a) % n;
+      a = (a * a) % n;
+      e = Math.floor(e / 2);
+    }
+    return r;
+  }
+  function powTrace(base, exp, n) {
+    var bits = exp.toString(2);
+    var res = 1 % n;
+    var rows = [];
+    for (var i = 0; i < bits.length; i++) {
+      var bit = bits[i];
+      var sq = (res * res) % n;
+      var mul = null;
+      if (bit === '1') { mul = (sq * base) % n; res = mul; } else { res = sq; }
+      rows.push({ i: i + 1, bit: bit, prefix: bits.slice(0, i + 1), sq: sq, mul: mul, res: res });
+    }
+    return { result: res, rows: rows, bits: bits };
+  }
+
+  var traceKind = 'enc';
+  var state = null;
+
+  function renderTrace() {
+    if (!state) { $('trace').innerHTML = ''; return; }
+    var t = traceKind === 'enc' ? state.encTrace : state.decTrace;
+    var title = traceKind === 'enc' ? '加密' : '解密';
+    var html = '<table class="trace"><thead><tr><th>步</th><th>位</th><th>平方 r² mod n</th><th>× base mod n</th><th>r</th></tr></thead><tbody>';
+    t.rows.forEach(function (r) {
+      html += '<tr><td>' + r.i + '</td><td>' + r.bit + '</td><td>' + r.sq + '</td><td>' + (r.mul === null ? '—' : r.mul) + '</td><td>' + r.res + '</td></tr>';
+    });
+    html += '</tbody></table><div class="note">' + title + '指数二进制: <code>' + t.bits + '</code> (共 ' + t.bits.length + ' 位); 从高位到低位扫描, 每步先平方再按当前位决定是否乘底数, 结果 <code>' + t.result + '</code>.</div>';
+    $('trace').innerHTML = html;
+  }
+
+  function render() {
+    var p = +$('p').value, q = +$('q').value, e = +$('e').value, m = +$('m').value;
+    var err = [];
+    if (!Number.isInteger(p) || !Number.isInteger(q) || p < 2 || q < 2 || p > 1000 || q > 1000) err.push('p, q 需在 2..1000 内');
+    else if (!isPrime(p) || !isPrime(q)) err.push('p, q 都必须是素数');
+    else if (p === q) err.push('p 与 q 不能相同');
+    if (p > 1000 || q > 1000) p = q = 0;
+    var n = p * q;
+    var phi = (p - 1) * (q - 1);
+    if (err.length === 0) {
+      if (!Number.isInteger(e) || e <= 1 || e >= phi) err.push('e 需满足 1 < e < φ(n) = ' + phi);
+      else if (gcd(e, phi) !== 1) err.push('e 必须与 φ(n) = ' + phi + ' 互素');
+      if (!Number.isInteger(m) || m < 0 || m >= n) err.push('m 需在 0..n-1 = 0..' + (n - 1) + ' 内');
+    }
+    if (err.length) {
+      $('err').textContent = err.join('; ');
+      state = null;
+      $('keygen').innerHTML = '';
+      $('keys').innerHTML = '';
+      $('calc').innerHTML = '';
+      $('trace').innerHTML = '';
+      $('crt').innerHTML = '';
+      return;
+    }
+    $('err').textContent = '';
+
+    var inv = egcd(e, phi);
+    var d = mod(inv.x, phi);
+    var c = powmod(m, e, n);
+    var mp = powmod(c, d, p);
+    var mq = powmod(c, d, q);
+    var dp = mod(d, p - 1);
+    var dq = mod(d, q - 1);
+    var mpFast = powmod(c, dp, p);
+    var mqFast = powmod(c, dq, q);
+    var qinv = mod(egcd(q, p).x, p);
+    var h = mod((mpFast - mqFast) * qinv, p);
+    var mcrt = mqFast + q * h;
+    state = {
+      p: p, q: q, e: e, m: m, n: n, phi: phi, d: d, c: c, mp: mp, mq: mq,
+      encTrace: powTrace(m, e, n),
+      decTrace: powTrace(c, d, n)
+    };
+
+    $('keygen').innerHTML =
+      '<div class="step"><span class="n">1</span><span>选择素数 <b>p = ' + p + '</b>, <b>q = ' + q + '</b></span></div>' +
+      '<div class="step hi"><span class="n">2</span><span>计算模数 <b>n = pq = ' + n + '</b>, 欧拉函数 <b>φ(n) = (p-1)(q-1) = ' + phi + '</b></span></div>' +
+      '<div class="step"><span class="n">3</span><span>选择 <b>e = ' + e + '</b>, 满足 <b>gcd(e, φ(n)) = ' + gcd(e, phi) + ' = 1</b></span></div>' +
+      '<div class="step hi"><span class="n">4</span><span>求逆元 <b>d = e⁻¹ mod φ(n) = ' + d + '</b>, 验证 <b>e·d = ' + (e * d) + ' ≡ ' + ((e * d) % phi) + ' (mod ' + phi + ')</b></span></div>';
+
+    $('keys').innerHTML =
+      '<div class="key pub"><div class="kt">公钥 (公开)</div><div class="kv">(n, e) = (' + n + ', ' + e + ')</div></div>' +
+      '<div class="key priv"><div class="kt">私钥 (保密)</div><div class="kv">d = ' + d + ', p = ' + p + ', q = ' + q + '</div></div>';
+
+    $('calc').innerHTML =
+      '<div class="row enc"><span class="tag">加密</span><span>c ≡ m<sup>e</sup> mod n = ' + m + '<sup>' + e + '</sup> mod ' + n + ' ≡ <b>' + c + '</b></span></div>' +
+      '<div class="row dec"><span class="tag">解密</span><span>m′ ≡ c<sup>d</sup> mod n = ' + c + '<sup>' + d + '</sup> mod ' + n + ' ≡ <b>' + powmod(c, d, n) + '</b> ' + (powmod(c, d, n) === m ? '✓ 与原明文一致' : '✗') + '</span></div>';
+
+    $('crt').innerHTML =
+      '<div>dp = d mod (p-1) = ' + dp + ', dq = d mod (q-1) = ' + dq + '</div>' +
+      '<div>mp = c^dp mod p = <b>' + mpFast + '</b>, mq = c^dq mod q = <b>' + mqFast + '</b></div>' +
+      '<div>q⁻¹ mod p = ' + qinv + ', h = (mp-mq)·q⁻¹ mod p = ' + h + '</div>' +
+      '<div>m = mq + q·h = <b>' + mcrt + '</b> (mod n = ' + n + ')' + (mcrt === m ? ' ✓' : ' ✗') + '</div>' +
+      '<div>这里只做了两次模 p / 模 q 的小指数幂, 而不是一次模 n 的大指数幂.</div>';
+
+    renderTrace();
+  }
+
+  ['p', 'q', 'e', 'm'].forEach(function (id) { $(id).oninput = render; });
+  Array.prototype.forEach.call(document.querySelectorAll('.presets .btn'), function (b) {
+    b.onclick = function () {
+      $('p').value = b.dataset.p; $('q').value = b.dataset.q;
+      $('e').value = b.dataset.e; $('m').value = b.dataset.m;
+      render();
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (b) {
+    b.onclick = function () {
+      traceKind = b.dataset.kind;
+      Array.prototype.forEach.call(document.querySelectorAll('#tabs .tab'), function (x) { x.classList.toggle('on', x === b); });
+      renderTrace();
+    };
+  });
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分集接收合并方法</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.bar-row { display: grid; grid-template-columns: 96px 1fr 72px; gap: 8px; align-items: center; font-size: 12px; margin: 6px 0; }
+.bar-track { height: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 99px; background: var(--blue); transition: width .3s; }
+.bar-fill.on { background: var(--accent); }
+.bar-row b { font-family: var(--mono); text-align: right; font-size: 12px; color: var(--text); }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>分集接收合并: 选择 / 等增益 / 最大比</h1>
+    <p class="lead">多根天线收到同一信号的多个独立衰落副本: 幅度不同、相位不同. 先"调相"对齐, 再按不同规则加权相加. 比较三种合并方式的输出信噪比.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-m="sc"><span class="dot"></span>选择合并 SC</button>
+      <button class="tab" data-m="egc"><span class="dot"></span>等增益合并 EGC</button>
+      <button class="tab" data-m="mrc"><span class="dot"></span>最大比合并 MRC</button>
+    </div>
+  </div>
+  <div class="body">
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>① 各支路接收信号 (复信道系数 h_i)</b></div>
+        <canvas id="cvBranch" style="height:235px"></canvas>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>② 调相并按当前方法加权合并</b></div>
+        <canvas id="cvComb" style="height:235px"></canvas>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>支路状态</b><span class="legend"><span class="sw"><i style="background:var(--accent)"></i>信号向量</span><span class="sw"><i style="background:var(--faint)"></i>正交坐标</span></span></div>
+        <table class="tbl" id="branchTbl"></table>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>合并后等效信噪比</b></div>
+        <div id="snrBars"></div>
+        <div class="readout" id="combInfo" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>当前方法的加权规则</b></div>
+      <div id="methodNote" class="prose"></div>
+    </div>
+  </div>
+  <div class="ctl">
+    <label class="fld">接收分支数 N<sub>r</sub>
+      <select id="selNr"><option>2</option><option selected>3</option><option>4</option></select>
+    </label>
+    <label class="fld">平均支路 SNR <input type="range" id="rngSnr" min="0" max="20" value="10"><span class="val" id="vSnr">10 dB</span></label>
+    <button class="btn pri" id="btnNew">↻ 生成新的独立衰落</button>
+    <span class="hint">每次点击重新抽取瑞利衰落 h_i</span>
+  </div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var Nr = 3, avgDb = 10, method = 'sc', seed = 21;
+  var h = [];
+  var colors = ['--blue', '--green', '--amber', '--violet'];
+  var NAMES = { sc: '选择合并 SC', egc: '等增益合并 EGC', mrc: '最大比合并 MRC' };
+
+  function gen() {
+    var r = D.rng(seed * 733 + 19);
+    function gn() {
+      var u = Math.max(r(), 1e-6), v = r();
+      return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    }
+    h = [];
+    for (var i = 0; i < Nr; i++) {
+      var hr = gn() / Math.SQRT2, hi = gn() / Math.SQRT2;
+      h.push([hr, hi]);
+    }
+  }
+  function amp(z) { return Math.hypot(z[0], z[1]); }
+  function ph(z) { return Math.atan2(z[1], z[0]); }
+  function fmtPh(a) { return (a * 180 / Math.PI).toFixed(0) + '°'; }
+
+  function metrics() {
+    var gam = Math.pow(10, avgDb / 10);
+    var A = h.map(amp), sumA = 0, sumA2 = 0;
+    A.forEach(function (a) { sumA += a; sumA2 += a * a; });
+    var best = 0;
+    for (var i = 1; i < Nr; i++) if (A[i] > A[best]) best = i;
+    return {
+      gam: gam, A: A, best: best,
+      sc: A[best] * A[best] * gam,
+      egc: (sumA * sumA / Nr) * gam,
+      mrc: sumA2 * gam,
+      sumA: sumA, sumA2: sumA2
+    };
+  }
+  function weights(m) {
+    // returns complex alpha_i for each branch under method
+    var M = metrics(), out = [];
+    for (var i = 0; i < Nr; i++) {
+      var z = h[i], a = amp(z);
+      if (a < 1e-9) { out.push([0, 0]); continue; }
+      var c = z[0] / a, s = -z[1] / a; // e^{-j phi}
+      var magW = m === 'sc' ? (i === M.best ? 1 : 0) : (m === 'egc' ? 1 : a);
+      out.push([magW * c, magW * s]);
+    }
+    return out;
+  }
+
+  function drawBranch() {
+    var o = D.cvs($('#cvBranch')), c = o.c, w = o.w, hh = o.h;
+    var cx = w / 2, cy = hh / 2;
+    var maxA = Math.max.apply(null, h.map(amp).concat([0.6]));
+    var scale = Math.min(w, hh) * 0.33 / maxA;
+    c.save(); c.strokeStyle = D.css('--line2'); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(16, cy); c.lineTo(w - 16, cy); c.moveTo(cx, 14); c.lineTo(cx, hh - 14); c.stroke(); c.restore();
+    D.text(c, 'Re', w - 18, cy - 10, D.css('--faint'), '10px ' + D.css('--mono'), 'right');
+    D.text(c, 'Im', cx + 6, 14, D.css('--faint'), '10px ' + D.css('--mono'), 'left');
+    // unit circle
+    c.save(); c.strokeStyle = D.css('--line'); c.setLineDash([2, 4]); c.beginPath(); c.arc(cx, cy, scale, 0, 7); c.stroke(); c.restore();
+    h.forEach(function (z, i) {
+      var x2 = cx + z[0] * scale, y2 = cy - z[1] * scale;
+      var col = D.css(colors[i]);
+      c.save(); c.strokeStyle = col; c.fillStyle = col; c.lineWidth = 2.2;
+      c.beginPath(); c.moveTo(cx, cy); c.lineTo(x2, y2); c.stroke();
+      var ang = Math.atan2(y2 - cy, x2 - cx);
+      c.beginPath(); c.moveTo(x2, y2);
+      c.lineTo(x2 - 8 * Math.cos(ang - 0.4), y2 - 8 * Math.sin(ang - 0.4));
+      c.lineTo(x2 - 8 * Math.cos(ang + 0.4), y2 - 8 * Math.sin(ang + 0.4));
+      c.closePath(); c.fill(); c.restore();
+      var lx = x2 + 10 * Math.cos(ang), ly = y2 + 10 * Math.sin(ang);
+      D.text(c, 'h' + (i + 1) + ' |' + amp(z).toFixed(2) + '|', lx, ly, col, '600 11px ' + D.css('--mono'), 'center');
+    });
+    D.text(c, '圆为平均幅度 1 参考; 幅度与相位都随机独立', 12, hh - 12, D.css('--muted'), '11px ' + D.css('--font'), 'left');
+  }
+
+  function drawComb() {
+    var o = D.cvs($('#cvComb')), c = o.c, w = o.w, hh = o.h;
+    var wt = weights(method);
+    var M = metrics();
+    // signal contribution length = |alpha_i| * |h_i| for each branch; aligned on real axis
+    var lens = [];
+    for (var i = 0; i < Nr; i++) {
+      var a = amp(h[i]);
+      var wamp = method === 'sc' ? (i === M.best ? 1 : 0) : (method === 'egc' ? 1 : a);
+      lens.push(wamp * a);
+    }
+    var total = lens.reduce(function (s, v) { return s + v; }, 0);
+    var x0 = 26, y0 = hh - 46, maxW = w - 52;
+    var scale = maxW / Math.max(total, 1.2);
+    c.save(); c.strokeStyle = D.css('--line2'); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + maxW, y0); c.stroke(); c.restore();
+    var x = x0;
+    lens.forEach(function (len, i) {
+      if (len < 1e-6) {
+        D.text(c, 'h' + (i + 1) + ' 被置 0', x0 + 6, y0 + 18 + i * 14, D.css('--faint'), '10.5px ' + D.css('--font'), 'left');
+        return;
+      }
+      var wpx = len * scale;
+      c.save();
+      c.fillStyle = D.css(colors[i]);
+      c.globalAlpha = method === 'mrc' ? 0.85 : 0.7;
+      c.fillRect(x, y0 - 34, wpx, 34);
+      c.globalAlpha = 1;
+      c.strokeStyle = D.css('--card'); c.lineWidth = 1; c.strokeRect(x, y0 - 34, wpx, 34);
+      if (wpx > 28) D.text(c, 'h' + (i + 1), x + wpx / 2, y0 - 17, D.css('--card'), '700 11px ' + D.css('--mono'), 'center');
+      c.restore();
+      x += wpx;
+    });
+    // total marker
+    c.save(); c.strokeStyle = D.css('--accent'); c.setLineDash([4, 3]); c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(x, 18); c.lineTo(x, y0 + 6); c.stroke(); c.restore();
+    D.text(c, '输出信号分量 ∝ ' + total.toFixed(2), Math.min(x + 6, w - 12), 24, D.css('--accent'), '11px ' + D.css('--mono'), x > w - 150 ? 'right' : 'left');
+    var errLabel = method === 'sc' ? '输出 SNR = max γ_i (只用最佳支路)' :
+      method === 'egc' ? '输出 SNR ∝ (Σ A_i)² / N_r' : '输出 SNR ∝ Σ A_i² (按幅度加权)';
+    D.text(c, errLabel, 12, hh - 12, D.css('--muted'), '11px ' + D.css('--font'), 'left');
+  }
+
+  function renderAll() {
+    var M = metrics(), wt = weights(method);
+    // branch table
+    var rows = '<tr><th>支路</th><th>\\(|h_i|\\)</th><th>\\(\\angle h_i\\)</th><th>支路 SNR</th><th>\\(|\\alpha_i|\\)</th><th>\\(\\angle\\alpha_i\\)</th></tr>';
+    for (var i = 0; i < Nr; i++) {
+      var a = amp(h[i]), gdb = 10 * Math.log10(Math.max(a * a * M.gam, 1e-12));
+      var wa = Math.hypot(wt[i][0], wt[i][1]);
+      var wp = wa > 1e-9 ? Math.atan2(wt[i][1], wt[i][0]) : 0;
+      rows += '<tr><td style="color:' + D.css(colors[i]) + ';font-weight:600">' + (i + 1) + (method === 'sc' && i === M.best ? ' ★' : '') + '</td><td>' + a.toFixed(3) +
+        '</td><td>' + fmtPh(ph(h[i])) + '</td><td>' + gdb.toFixed(1) + ' dB</td><td>' + wa.toFixed(2) + '</td><td>' + (wa > 1e-9 ? fmtPh(wp) : '—') + '</td></tr>';
+    }
+    $('#branchTbl').innerHTML = rows;
+    // SNR bars dB scale: from min -5 to max+?
+    var vals = { sc: 10 * Math.log10(M.sc), egc: 10 * Math.log10(M.egc), mrc: 10 * Math.log10(M.mrc) };
+    var lo = Math.min(vals.sc, vals.egc, vals.mrc) - 4;
+    var hi = Math.max(vals.sc, vals.egc, vals.mrc) + 2;
+    var html = '';
+    [['sc', '选择合并', vals.sc], ['egc', '等增益合并', vals.egc], ['mrc', '最大比合并', vals.mrc]].forEach(function (x) {
+      var pct = D.clamp((x[2] - lo) / (hi - lo) * 100, 2, 100);
+      html += '<div class="bar-row"><span>' + x[1] + '</span><div class="bar-track"><div class="bar-fill' + (x[0] === method ? ' on' : '') + '" style="width:' + pct + '%"></div></div><b>' + x[2].toFixed(1) + ' dB</b></div>';
+    });
+    html += '<div class="bar-row"><span>最佳单支路</span><div class="bar-track"><div class="bar-fill" style="width:' + D.clamp((10 * Math.log10(M.A[M.best] * M.A[M.best] * M.gam) - lo) / (hi - lo) * 100, 2, 100) + '%;background:var(--faint)"></div></div><b>' + (10 * Math.log10(M.A[M.best] * M.A[M.best] * M.gam)).toFixed(1) + ' dB</b></div>';
+    $('#snrBars').innerHTML = html;
+    var gain = 10 * Math.log10(M.mrc / (M.A[M.best] * M.A[M.best] * M.gam));
+    $('#combInfo').innerHTML =
+      '<div class="row"><span>各支路复增益</span><b>\\(h_1, \\dots, h_' + Nr + '\\) 独立瑞利</b></div>' +
+      '<div class="row"><span>平均支路 SNR</span><b>' + avgDb + ' dB</b></div>' +
+      '<div class="row"><span>MRC 相对最佳单支路增益</span><b>+' + gain.toFixed(2) + ' dB</b></div>' +
+      '<div class="row"><span>求和项 \\(\\sum_i |h_i| / \\sum_i |h_i|^2\\)</span><b>' + M.sumA.toFixed(2) + ' / ' + M.sumA2.toFixed(2) + '</b></div>';
+    var notes = {
+      sc: '<p><b>选择合并 (SC)</b>: 接收机持续扫描各支路, 每个符号间隔只选择瞬时 SNR 最大的那一条 (\\(\\alpha_i = e^{-j\\phi_i}\\) 仅对最佳支路, 其余为 0). 输出 \\(\\mathrm{SNR}_{\\mathrm{out}} = \\max_i \\gamma_i\\).</p><p>实现最简单(一个开关 + SNR 估计), 但只利用一条支路, 其余支路的能量被浪费.</p>',
+      egc: '<p><b>等增益合并 (EGC)</b>: 每路只把相位旋转到同相 (\\(\\alpha_i = e^{-j\\phi_i}\\), 模为 1), 然后直接相加. 不需要知道各支路幅度, 只需相位估计.</p><p>输出 \\(\\mathrm{SNR}_{\\mathrm{out}} = \\dfrac{(\\sum_i A_i)^2}{N_r}\\dfrac{E_s}{N_0}\\). 长期平均性能介于 SC 与 MRC 之间, 复杂度低于 MRC. 注意在某个瞬时衰落样例中, 若某条支路远强于其它支路, EGC 仍把其它含噪支路等权相加, 瞬时 SNR 可能略低于只选最强支路的 SC; 看长期平均时 EGC 仍优于 SC.</p>',
+      mrc: '<p><b>最大比合并 (MRC)</b>: 先把各支路调相到同相, 再按幅度 \\(A_i\\) 加权 (\\(\\alpha_i = A_i e^{-j\\phi_i}\\)). 幅度大、SNR 高的支路贡献更大, 是最优线性合并.</p><p>输出 \\(\\mathrm{SNR}_{\\mathrm{out}} = \\sum_i \\gamma_i = \\left(\\sum_i A_i^2\\right)\\dfrac{E_s}{N_0}\\), 等于各支路 SNR 之和. 需要准确估计幅度与相位, 复杂度最高.</p>'
+    };
+    $('#methodNote').innerHTML = notes[method];
+    D.fit();
+  }
+
+  function drawAll() { drawBranch(); drawComb(); renderAll(); }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    method = b.dataset.m;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    drawAll();
+  };
+  $('#selNr').onchange = function () { Nr = +this.value; gen(); drawAll(); };
+  var drawAllRaf = D.raf(drawAll);
+  $('#rngSnr').oninput = function () { avgDb = +this.value; $('#vSnr').textContent = avgDb + ' dB'; drawAllRaf(); };
+  $('#btnNew').onclick = function () { seed = (seed * 977 + 31) % 100000; gen(); drawAll(); };
+  document.addEventListener('themechange', drawAll);
+  addEventListener('resize', function () { drawBranch(); drawComb(); });
+  gen(); drawAll();
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>网络安全五大重要属性</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.scenario { font-size: 14px; line-height: 1.75; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line2); background: var(--card); }
+.scenario b { color: var(--text); }
+.options { display: grid; gap: 6px; margin-top: 10px; }
+.opt { display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--sub); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s, opacity .15s, background .15s; }
+.opt:hover:not(:disabled) { border-color: var(--accent); }
+.opt .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: 0 0 auto; }
+.opt.correct { border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--card)); }
+.opt.wrong { border-color: var(--red); background: color-mix(in srgb, var(--red) 10%, var(--card)); opacity: .65; }
+.opt:disabled { cursor: default; }
+.opt .mark { margin-left: auto; font-weight: 700; }
+.feedback { margin-top: 10px; font-size: 13px; line-height: 1.7; min-height: 20px; }
+.feedback .ok { color: var(--green); font-weight: 600; }
+.feedback .no { color: var(--red); font-weight: 600; }
+.attrs { display: grid; gap: 6px; }
+.acard { border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; background: var(--card); cursor: pointer; transition: border-color .15s, background .15s; }
+.acard b { font-size: 12.5px; }
+.acard small { display: block; font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 1px; }
+.acard.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--card)); }
+.acard.hit { border-color: var(--green); background: color-mix(in srgb, var(--green) 9%, var(--card)); }
+.prose { font-size: 12.5px; line-height: 1.7; }
+.prose p { margin: 0 0 5px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>网络安全五大重要属性: 场景判断</h1>
+    <p class="lead">移动通信安全的五个属性: 机密性、完整性、可控性(可溯源性)、可用性、不可否认性. 阅读每个攻击/安全场景, 判断它主要破坏了哪一属性; 右侧可查看五个属性的定义与 LTE 机制.</p>
+  </div>
+  <div class="body">
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>场景</b><span class="pill" id="progPill"></span><span class="pill" id="scorePill"></span></div>
+        <div class="scenario" id="scenario"></div>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>五大属性速查</b><span class="faint">点击卡片查看说明</span></div>
+        <div class="attrs" id="attrs"></div>
+        <div class="prose" id="attrDetail" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var ATTRS = [
+    { k: 'conf', name: '机密性', short: '防止敏感信息被非法获取或泄露 (身份、密钥、通信内容).', detail: '<p><b>机密性</b>: 防止非法获取关键的敏感信息, 避免机密信息泄露. 移动通信中的机密信息包括用户身份认证信息(如 IMSI)与通信过程中使用的密钥.</p><p>LTE 中由存储在系统/终端的用户身份信息与各流程使用的安全密钥保障; 每条交互消息经过机密性密钥加密. 攻击面: 伪基站诱导 UE 上报 IMSI, 或从空口破解/从系统内部窃取. 对应 CIA 三要素的 <b>C</b> (Confidentiality).</p>' },
+    { k: 'integ', name: '完整性', short: '数据未被授权不得篡改, 保证信息真实完整. ', detail: '<p><b>完整性</b>: 数据未经授权不能被篡改; 即信息完整地交付到通信另一方, 传输过程中不会被偶然或蓄意删除、修改、伪造、插入.</p><p>LTE 中消息由<b>完整性密钥</b>和机密性密钥保护, 两个密钥在鉴权与认证过程中生成; 完整性保护可发现信令或数据是否被篡改. 对应 CIA 三要素的 <b>I</b> (Integrity).</p>' },
+    { k: 'ctrl', name: '可控性 (可溯源性)', short: '对信息传播及内容有控制能力, 可访问控制、审计与溯源.', detail: '<p><b>可控性(可溯源性)</b>: 对信息的传播及内容具有控制能力. 在 LTE 中 eNodeB 是直接负责信息传播的功能实体; 每条用户数据和信令的传输都要经过通信密钥加密.</p><p>从安全工程角度, 可控性与访问控制、密钥管理、安全审计和可溯源性相关: 网络需要知道谁在何时使用了什么资源, 并在出现安全事件时能够追踪和审查.</p>' },
+    { k: 'avail', name: '可用性', short: '授权实体在需要时能使用网络资源与服务.', detail: '<p><b>可用性</b>: 得到授权的实体在需要时可以使用所需的网络资源和服务; 通信网络必须保证所有合法用户获得正常的通信需求.</p><p>可用性是 LTE 安全分析中的重点攻击目标: 如果核心网在验证用户身份之前就为其分配资源, 攻击者就可能通过大量伪造用户接入请求消耗 MME/HSS 资源, 造成拒绝服务(DoS)攻击. 对应 CIA 三要素的 <b>A</b> (Availability).</p>' },
+    { k: 'nonrep', name: '不可否认性 (不可抵赖性)', short: '通信双方不能否认自己发送或接收过的消息.', detail: '<p><b>不可否认性(不可抵赖性)</b>: 通信双方对自己发送或接收的消息不能抵赖, 出现安全问题时可以提供依据与手段审查数据.</p><p>在 LTE 中, 信息的完整性和不可否认性都依赖于用户身份标识 IMSI; 鉴权与认证过程建立了用户与系统之间的安全上下文, 保障接收信息的可靠、真实来源.</p>' }
+  ];
+
+  var SCEN = [
+    { q: '攻击者架设<b>伪基站</b>, 诱导 UE 在空口明文上报 IMSI, 从而窃取用户永久身份并跟踪用户位置.', ans: 'conf',
+      why: '用户身份认证信息 IMSI 属于敏感机密信息; 在空口被明文窃取破坏了<b>机密性</b>. LTE 的对策包括临时身份标识 GUTI/S-TMSI (每次接入变化), 以及 EPS-AKA 推演密钥加密交互.' },
+    { q: '攻击者截获并<b>篡改空口信令</b>中的切换命令, 试图让 UE 切换到恶意小区, 而接收方未能察觉消息已被修改.', ans: 'integ',
+      why: '消息被未授权修改而未被发现, 破坏的是<b>完整性</b>. LTE 用完整性密钥 (在鉴权认证中生成) 对信令做完整性保护, 可以检测篡改.' },
+    { q: '攻击者发送大量<b>伪造用户接入请求</b>, 在核心网核实身份之前耗尽 MME/HSS 资源, 导致正常用户无法接入.', ans: 'avail',
+      why: '合法用户无法获得正常网络服务, 破坏的是<b>可用性</b>. 这是 LTE 安全分析中的重点攻击目标(拒绝服务攻击); 需要在认证前资源分配上做防护.' },
+    { q: '用户事后<b>否认</b>自己曾发送过某条消息, 网络需要能够审查并证明该消息确实来自该用户.', ans: 'nonrep',
+      why: '通信方不能抵赖自己发送/接收的消息, 对应<b>不可否认性</b>. LTE 中它依赖用户身份标识 IMSI 与鉴权认证建立的安全上下文.' },
+    { q: '运营商无法追踪<b>谁在何时使用了什么资源</b>, 也无法对安全事件进行审计和溯源.', ans: 'ctrl',
+      why: '对信息传播/资源使用缺乏控制、审计与追溯能力, 破坏的是<b>可控性(可溯源性)</b>. 它与访问控制、密钥管理、安全审计和可溯源性相关.' }
+  ];
+
+  var idx = 0, score = 0, answered = false, wrongSet = [], selectedAttr = null;
+
+  function renderAttrs(hitKey, selKey) {
+    $('#attrs').innerHTML = ATTRS.map(function (a) {
+      return '<div class="acard' + (a.k === hitKey ? ' hit' : a.k === selKey ? ' on' : '') + '" data-k="' + a.k + '"><b>' + a.name + '</b><small>' + a.short + '</small></div>';
+    }).join('');
+    var cur = ATTRS.filter(function (a) { return a.k === (selKey || hitKey); })[0];
+    $('#attrDetail').innerHTML = cur ? cur.detail : '<p class="muted">点击上方任一属性卡片查看定义与 LTE 中的机制.</p>';
+  }
+  function renderScenario() {
+    var S = SCEN[idx];
+    answered = false; wrongSet = [];
+    $('#progPill').textContent = '场景 ' + (idx + 1) + ' / ' + SCEN.length;
+    $('#scorePill').textContent = '得分 ' + score + ' / ' + SCEN.length;
+    $('#scenario').innerHTML = S.q;
+    $('#options').innerHTML = ATTRS.map(function (a) {
+      return '<button class="opt" data-k="' + a.k + '"><span class="dot" style="background:var(--accent)"></span><span>' + a.name + '</span><span class="mark"></span></button>';
+    }).join('');
+    $('#feedback').innerHTML = '';
+    renderAttrs(null, null);
+    narr('选择你认为最主要的破坏属性. 五大属性中, 机密性/完整性/可用性对应信息安全三要素 CIA; 可控性与不可否认性进一步覆盖访问控制、审计与抗抵赖. 点击右侧卡片可先复习定义.');
+    renderCtl();
+  }
+  function narr(text) {
+    $('#narr').innerHTML = '<div class="meta"><span>网络安全五大属性</span><span class="badge">' + (idx + 1) + ' / ' + SCEN.length + '</span></div>' +
+      '<h2>场景判断</h2><p>' + text + '</p><div class="key"><b>要点</b>认证与密钥协商(EPS-AKA)是建立机密性、完整性和不可否认性的基础.</div>';
+    D.fit();
+  }
+  function renderCtl() {
+    $('#ctl').innerHTML = '<button class="btn" data-a="prev">‹ 上一场景</button>' +
+      '<button class="btn pri" data-a="next"' + (answered ? '' : ' disabled') + '>下一场景 ›</button>' +
+      '<button class="btn" data-a="reset">↺ 重新开始</button>' +
+      '<span class="hint">' + (answered ? '已回答, 可进入下一场景' : '请先作答') + '</span>';
+    $('#ctl').querySelector('[data-a="prev"]').disabled = idx === 0;
+    D.fit();
+  }
+
+  function answer(k) {
+    if (answered) return;
+    var S = SCEN[idx];
+    var btn = $('#options').querySelector('.opt[data-k="' + k + '"]');
+    if (k === S.ans) {
+      answered = true;
+      var firstTry = wrongSet.length === 0;
+      if (firstTry) score++;
+      btn.classList.add('correct');
+      btn.querySelector('.mark').textContent = '✓';
+      $$('#options .opt').forEach(function (b) { b.disabled = true; });
+      $('#scorePill').textContent = '得分 ' + score + ' / ' + SCEN.length;
+      $('#feedback').innerHTML = '<div class="ok">✓ 正确: ' + ATTRS.filter(function (a) { return a.k === k; })[0].name + '</div>' +
+        '<div>' + S.why + '</div>';
+      renderAttrs(k, k);
+      narr('回答正确: <b>' + ATTRS.filter(function (a) { return a.k === k; })[0].name + '</b>. ' + S.why);
+      renderCtl();
+    } else {
+      wrongSet.push(k);
+      btn.classList.add('wrong');
+      btn.querySelector('.mark').textContent = '✗';
+      btn.disabled = true;
+      $('#feedback').innerHTML = '<div class="no">✗ 不是最主要的属性, 再试一次或查看右侧属性定义.</div>';
+    }
+  }
+
+  $('#options').onclick = function (e) {
+    var b = e.target.closest('.opt'); if (!b) return;
+    answer(b.dataset.k);
+  };
+  $('#attrs').onclick = function (e) {
+    var c = e.target.closest('.acard'); if (!c) return;
+    selectedAttr = c.dataset.k; renderAttrs(null, selectedAttr);
+  };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'prev') { if (idx > 0) { idx--; renderScenario(); } }
+    else if (b.dataset.a === 'next') { if (answered && idx < SCEN.length - 1) { idx++; renderScenario(); } else if (answered && idx === SCEN.length - 1) { narr('已完成全部场景, 得分 ' + score + ' / ' + SCEN.length + '. 五大属性相互关联: 认证与密钥协商是建立机密性、完整性和不可否认性的基础; 可用性则要求防止 DoS 等资源耗尽攻击.'); renderCtl(); } }
+    else if (b.dataset.a === 'reset') { idx = 0; score = 0; renderScenario(); }
+  };
+
+  renderScenario();
+})();
+
+</script>
+</body>
+</html>

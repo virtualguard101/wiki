@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eMBMS 与 MBSFN 演示</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.arch { display: grid; gap: 10px; }
+.arch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.enbs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex: 1 1 150px; }
+.box { background: var(--card); border: 1px solid var(--line2); border-radius: 9px; padding: 7px 9px; cursor: pointer; transition: border-color .15s, box-shadow .15s, opacity .15s; flex: 1 1 120px; min-width: 110px; }
+.box b { display: block; font-size: 12px; }
+.box small { display: block; font-size: 10px; color: var(--muted); line-height: 1.35; margin-top: 2px; }
+.box.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--hl); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.box.dim { opacity: .35; }
+.arr { color: var(--faint); font-size: 14px; }
+.ctrl-row { padding-top: 2px; }
+.ctrl-row .box { flex: 0 1 230px; border-style: dashed; }
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.readout { display: grid; gap: 5px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.subframe { display: grid; gap: 4px; }
+.sf-label { font-size: 11.5px; color: var(--muted); }
+.sf-row { display: flex; gap: 3px; height: 48px; }
+.sf-cell { flex: 1; border-radius: 5px; background: var(--card); border: 1px solid var(--line2); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 9.5px; color: var(--muted); min-width: 0; overflow: hidden; position: relative; }
+.sf-cell .cp { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--green) 30%, transparent); border-right: 1px solid color-mix(in srgb, var(--green) 60%, transparent); }
+.sf-cell.ctrl { border-color: var(--blue); color: var(--blue); background: color-mix(in srgb, var(--blue) 8%, var(--card)); }
+.sf-cell.mb { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>eMBMS 与 MBSFN: 多小区同频同时广播</h1>
+    <p class="lead">eMBMS 用 MBMS 网关 + SYNC 协议让多个基站在相同时间/频率发送相同信号, UE 把多小区信号当作多径软合并; 长 CP 是合并远距离基站的前提, 也带来 6 vs 7 符号的开销.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-t="arch"><span class="dot"></span>eMBMS 架构与数据流</button>
+      <button class="tab" data-t="mbsfn"><span class="dot"></span>MBSFN 合并与子帧</button>
+    </div>
+  </div>
+  <div class="body">
+    <div id="paneArch">
+      <div class="pane">
+        <div class="pane-t"><b>eMBMS 逻辑架构</b><span class="faint">点击实体查看职责</span></div>
+        <div class="arch">
+          <div class="arch-row">
+            <div class="box src" data-e="bmsc"><b>广播/多播业务服务器</b><small>BM-SC · 业务源</small></div>
+            <span class="arr">→</span>
+            <div class="box gw" data-e="gw"><b>eMBMS 网关</b><small>分发 + SYNC 同步</small></div>
+            <span class="arr">→</span>
+            <div class="enbs">
+              <div class="box enb" data-e="enb"><b>eNB 1</b><small>空口广播/MBSFN</small></div>
+              <div class="box enb" data-e="enb"><b>eNB 2</b><small>空口广播/MBSFN</small></div>
+            </div>
+            <span class="arr">→</span>
+            <div class="box ue" data-e="ue"><b>UE</b><small>合并多小区信号</small></div>
+          </div>
+          <div class="arch-row ctrl-row">
+            <div class="box mce" data-e="mce"><b>MCE</b><small>MBMS 协调实体 · 统一资源块 / 配置 RLC-MAC</small></div>
+            <div class="box mme" data-e="mme"><b>MME</b><small>控制面 · 移动性/承载/NAS</small></div>
+          </div>
+        </div>
+        <div class="prose" id="archNote" style="margin-top:10px"></div>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="pane">
+          <div class="pane-t"><b>当前步骤</b><span class="pill" id="archPill"></span></div>
+          <div class="prose" id="archStep"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-t"><b>逻辑信道 → 传输信道 → 物理信道</b></div>
+          <table class="tbl" id="embmsTbl"></table>
+        </div>
+      </div>
+    </div>
+
+    <div id="paneMbsfn" style="display:none">
+      <div class="pane">
+        <div class="pane-t"><b>多小区到达时延与循环前缀 CP</b><span class="legend">
+          <span class="sw"><i style="background:var(--green)"></i>CP</span>
+          <span class="sw"><i style="background:var(--accent)"></i>有用符号</span>
+          <span class="sw"><i style="background:var(--amber)"></i>延迟副本 (eNB 2)</span>
+        </span></div>
+        <canvas id="cvMbsfn" style="height:235px"></canvas>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="pane">
+          <div class="pane-t"><b>参数与合并判断</b></div>
+          <div class="ctl" style="border:0;padding:0 0 8px">
+            <label class="fld">CP 类型
+              <select id="selCp">
+                <option value="normal">普通 CP (≈ 4.7 µs)</option>
+                <option value="mbsfn" selected>MBSFN 扩展 CP (≈ 16.7 µs)</option>
+              </select>
+            </label>
+            <label class="fld">基站间到达时延 \(D\) <input type="range" id="rngDelay" min="0" max="20" step="0.5" value="8"><span class="val" id="vDelay">8.0 µs</span></label>
+          </div>
+          <div class="readout" id="mbsfnInfo"></div>
+          <div class="prose" id="mbsfnNote" style="margin-top:6px"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-t"><b>0.5 ms 内的 OFDM 符号</b><span class="faint">MBSFN 子帧使用扩展 CP</span></div>
+          <div class="subframe">
+            <div class="sf-label">普通 (非 MBSFN): 7 个符号 / 0.5 ms</div>
+            <div class="sf-row" id="sfNormal"></div>
+            <div class="sf-label" style="margin-top:10px">MBSFN: 6 个符号 / 0.5 ms</div>
+            <div class="sf-row" id="sfMbsfn"></div>
+          </div>
+          <div class="prose" style="margin-top:8px">
+            <p>MBSFN 子帧中前 2 个 OFDM 符号仍可发送小区专用参考信号与控制信息; 剩余符号用于 MBSFN 传输, 使用公共的 <b>MBSFN 参考信号</b>, 且 MBSFN 区域内所有小区使用相同参考信号.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var tab = 'arch';
+
+  // ---------- architecture ----------
+  var ENT = {
+    bmsc: '<b>广播/多播业务服务器 (BM-SC)</b>: eMBMS 系统的数据源, 提供广播/多播业务内容.',
+    gw: '<b>eMBMS 网关 (MBMS gateway)</b>: 负责向 MBSFN 区域内的基站分发 eMBMS 业务数据, 包含同步功能. 网关到不同基站的业务分配可以使用 IP 多播; 网关与基站之间运行 SYNC 协议.',
+    mce: '<b>MCE (MBMS Coordination Entity)</b>: 控制平面实体, 确保给定区域内所有基站间分配相同的资源块; 任务是正确配置基站上的 RLC/MAC 层, 从而实现多播广播单频网 (MBSFN) 过程.',
+    mme: '<b>MME (移动管理实体)</b>: 控制面网元, 负责移动性管理, 承载管理和 NAS 信令等.',
+    enb: '<b>eNB (基站)</b>: 通过空口向用户广播/多播 eMBMS 数据, 并执行 MCE 配置的无线资源.',
+    ue: '<b>UE</b>: 接收多个小区的 eMBMS 信号; 在 MBSFN 中把来自多个基站的信号当作多径进行软合并, 获得分集增益.'
+  };
+  var HIGHLIGHTS = [
+    { boxes: ['bmsc', 'gw'], pill: '业务源与分发', title: '① 业务源 → eMBMS 网关', text: '数据源是<b>广播/多播业务服务器</b>. <b>eMBMS 网关</b>负责把业务发布到 MBSFN 区域内的不同基站; 网关到各基站的业务分配可以使用 <b>IP 多播</b>.',
+      key: 'eMBMS 不是点到点单播, 而是向一组用户/整个小区发送相同内容.' },
+    { boxes: ['gw', 'enb'], pill: 'SYNC 同步', title: '② 网关通过 SYNC 协议同步各基站', text: '<b>eMBMS 网关</b>与基站之间定义 <b>SYNC 协议</b>, 用于确保在空中接口传输相同的内容, 使多个基站能在<b>相同时间, 相同频率</b>上发送相同信号.',
+      key: '没有 SYNC, 各基站发送时刻/频率不同, UE 无法把它们当作多径合并.' },
+    { boxes: ['mce', 'mme', 'enb'], pill: '统一无线资源', title: '③ MCE 统一协调资源与 RLC/MAC 配置', text: '<b>MCE</b> 是控制平面实体, 确保给定区域内所有基站分配相同的资源块, 并配置各基站的 RLC/MAC 层, 从而真正形成 MBSFN. <b>MME</b> 负责移动性管理, 承载管理和 NAS 信令.',
+      key: 'MCE 保证 "同频同时同资源"; 这是 SFN 能工作的控制面基础.' },
+    { boxes: ['enb', 'ue'], pill: '空口发送与合并', title: '④ eNB 同频同时发送, UE 软合并', text: '各 <b>eNB</b> 按 MCE 配置的资源在空口发送 eMBMS 数据; 多个小区的信号在 <b>UE</b> 处叠加, 被当作多径信号进行软合并, 获得分集增益和接收质量提升.',
+      key: '多小区同频同时发送相同信号 → 单频网 (SFN) / 多播广播单频网 (MBSFN).' }
+  ];
+  var STEPS = 0;
+  function renderArch() {
+    var h = HIGHLIGHTS[STEPS];
+    $$('.box').forEach(function (b) {
+      var e = b.dataset.e;
+      b.classList.toggle('on', h.boxes.indexOf(e) >= 0);
+      b.classList.toggle('dim', h.boxes.indexOf(e) < 0);
+    });
+    $('#archNote').innerHTML = '<p><b>两个逻辑信道</b>: <code>MCCH</code> 承载多播控制信息 (配置 MTCH 等); <code>MTCH</code> 承载 eMBMS 业务数据. MTCH 映射到 MCH 时由 <code>PMCH</code> 承载 (多小区 MBMS); 映射到 DL-SCH 时由 <code>PDSCH</code> 承载 (单小区). MIB/SIB 等系统信息对应 BCCH → BCH/DL-SCH.</p>';
+    $('#archPill').textContent = '第 ' + (STEPS + 1) + ' / ' + HIGHLIGHTS.length + ' 步';
+    $('#archStep').innerHTML = '<h2 style="margin:0 0 4px;font-size:14px">' + h.title + '</h2><p>' + h.text + '</p><div class="key"><b>要点</b>' + h.key + '</div>';
+    $('#embmsTbl').innerHTML =
+      '<tr><th>逻辑信道</th><th>传输信道</th><th>物理信道</th></tr>' +
+      '<tr><td>MCCH (控制)</td><td>MCH / DL-SCH</td><td>PMCH / PDSCH</td></tr>' +
+      '<tr><td>MTCH (业务)</td><td>MCH / DL-SCH</td><td>PMCH / PDSCH</td></tr>' +
+      '<tr><td colspan="3" class="faint" style="font-size:11px">多小区 MBSFN: MCH→PMCH; 单小区 eMBMS: DL-SCH→PDSCH</td></tr>';
+    $('#narr').innerHTML = '<div class="meta"><span>eMBMS 架构</span><span class="badge">第 ' + (STEPS + 1) + ' / ' + HIGHLIGHTS.length + ' 步</span></div>' +
+      '<h2>' + h.title + '</h2><p>' + h.text + '</p><div class="key"><b>要点</b>' + h.key + '</div>';
+    $('#ctl').innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button><button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<div class="dots">' + HIGHLIGHTS.map(function (_, k) { return '<button data-i="' + k + '"' + (k === STEPS ? ' class="on"' : k < STEPS ? ' class="done"' : '') + '></button>'; }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button><span class="hint"><kbd>←</kbd><kbd>→</kbd>切换步骤</span>';
+    $('#ctl').querySelector('[data-a="prev"]').disabled = STEPS === 0;
+    $('#ctl').querySelector('[data-a="next"]').disabled = STEPS === HIGHLIGHTS.length - 1;
+    D.fit();
+  }
+
+  // ---------- MBSFN ----------
+  var cpMode = 'mbsfn', delay = 8;
+  var CP_US = { normal: 4.7, mbsfn: 16.7 };
+  function drawMbsfn() {
+    var o = D.cvs($('#cvMbsfn')), c = o.c, w = o.w, h = o.h;
+    var padL = 46, padR = 20, topH = 82;
+    var cp = CP_US[cpMode];
+    var symDur = cpMode === 'mbsfn' ? 83.3 : 71.4; // approx total OFDM symbol duration incl CP (us)
+    // top schematic towers and UE
+    var yTower = 46, xT1 = 86, xT2 = w - 86, xU = w / 2;
+    var tower = function (x, label, col) {
+      c.save(); c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 2;
+      c.beginPath(); c.moveTo(x - 10, yTower + 22); c.lineTo(x, yTower - 14); c.lineTo(x + 10, yTower + 22); c.stroke();
+      c.beginPath(); c.moveTo(x - 6, yTower + 4); c.lineTo(x + 6, yTower + 4); c.moveTo(x - 8, yTower + 13); c.lineTo(x + 8, yTower + 13); c.stroke();
+      D.text(c, label, x, yTower + 36, col, '600 11px ' + D.css('--mono'), 'center');
+      c.restore();
+    };
+    tower(xT1, 'eNB 1', D.css('--blue'));
+    tower(xT2, 'eNB 2', D.css('--amber'));
+    // UE circle
+    c.save(); c.fillStyle = D.css('--accent'); c.beginPath(); c.arc(xU, yTower + 12, 8, 0, 7); c.fill(); c.restore();
+    D.text(c, 'UE 合并', xU, yTower + 32, D.css('--accent'), '600 11px ' + D.css('--font'), 'center');
+    // arrows
+    c.save(); c.strokeStyle = D.css('--blue'); c.setLineDash([4, 3]); c.beginPath(); c.moveTo(xT1 + 8, yTower); c.lineTo(xU - 12, yTower + 8); c.stroke();
+    c.strokeStyle = D.css('--amber'); c.beginPath(); c.moveTo(xT2 - 8, yTower); c.lineTo(xU + 12, yTower + 8); c.stroke(); c.restore();
+    D.text(c, '相同内容 · 相同频率', xU, 14, D.css('--muted'), '11px ' + D.css('--font'), 'center');
+    // timeline
+    var y0 = topH + 16, tlH = 40;
+    var totalUs = Math.max(symDur * 1.8, delay + symDur + 6);
+    var x0 = padL + 30, x1 = w - padR;
+    var xOf = function (us) { return x0 + us / totalUs * (x1 - x0); };
+    var yA = y0 + 12, yB = y0 + 70;
+    D.text(c, 'eNB 1', padL - 6, yA + 14, D.css('--blue'), '600 10.5px ' + D.css('--mono'), 'right');
+    D.text(c, 'eNB 2', padL - 6, yB + 14, D.css('--amber'), '600 10.5px ' + D.css('--mono'), 'right');
+    function symbolRow(y, offset, color) {
+      // CP
+      var cpEnd = xOf(offset + cp), symEnd = xOf(offset + symDur);
+      c.save(); c.globalAlpha = 0.35; c.fillStyle = D.css('--green');
+      c.fillRect(xOf(offset), y, cpEnd - xOf(offset), tlH); c.restore();
+      c.save(); c.strokeStyle = D.css('--green'); c.strokeRect(xOf(offset), y, cpEnd - xOf(offset), tlH); c.restore();
+      c.save(); c.globalAlpha = 0.35; c.fillStyle = color;
+      c.fillRect(cpEnd, y, symEnd - cpEnd, tlH); c.restore();
+      c.save(); c.strokeStyle = color; c.strokeRect(cpEnd, y, symEnd - cpEnd, tlH); c.restore();
+      D.text(c, 'CP', xOf(offset) + (cpEnd - xOf(offset)) / 2, y + tlH / 2, D.css('--green'), '10px ' + D.css('--mono'), 'center');
+      D.text(c, '有用符号', (cpEnd + symEnd) / 2, y + tlH / 2, D.css('--text'), '10px ' + D.css('--font'), 'center');
+      return symEnd;
+    }
+    var endA = symbolRow(yA, 0, D.css('--blue'));
+    var endB = symbolRow(yB, delay, D.css('--amber'));
+    // check overlap condition: delayed useful part ends <= cp + useful symbol? For SFN, delay <= CP
+    var ok = delay <= cp;
+    // vertical marker at end of A CP etc.
+    c.save(); c.strokeStyle = D.css('--cyan'); c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(xOf(cp), topH + 4); c.lineTo(xOf(cp), yB + tlH + 6); c.stroke(); c.restore();
+    D.text(c, 'CP 末端', xOf(cp) + 4, topH + 12, D.css('--cyan'), '10px ' + D.css('--mono'), 'left');
+    // highlight delayed copy spill
+    var spill = Math.max(0, (delay + symDur) - (cp + symDur));
+    if (!ok) {
+      c.save(); c.fillStyle = D.css('--red'); c.globalAlpha = 0.18;
+      c.fillRect(xOf(cp), yB, Math.min(xOf(cp + spill) - xOf(cp), x1 - xOf(cp)), tlH); c.restore();
+    }
+    D.text(c, ok ? '延迟 D ≤ CP: 两路副本落在一个 FFT 窗内, 可当作多径软合并 ✓' : '延迟 D > CP: 第二路副本越界, 造成 ISI/ICI, 不能正常合并 ✗',
+      x0, h - 12, ok ? D.css('--green') : D.css('--red'), '600 11px ' + D.css('--font'), 'left');
+  }
+  function renderMbsfn() {
+    var cp = CP_US[cpMode];
+    var ok = delay <= cp;
+    $('#vDelay').textContent = delay.toFixed(1) + ' µs';
+    drawMbsfn();
+    $('#mbsfnInfo').innerHTML =
+      '<div class="row"><span>CP 类型</span><b>' + (cpMode === 'mbsfn' ? 'MBSFN 扩展 CP' : '普通 CP') + ' (≈ ' + cp + ' µs)</b></div>' +
+      '<div class="row"><span>基站间到达时延 \\(D\\)</span><b>' + delay.toFixed(1) + ' µs</b></div>' +
+      '<div class="row"><span>合并条件 \\(D \\le \\mathrm{CP}\\)</span>' + (ok ? '<span class="pill ok">满足 ✓ 可合并</span>' : '<span class="pill bad">不满足 ✗ 有 ISI</span>') + '</div>' +
+      '<div class="row"><span>0.5 ms 内 OFDM 符号数</span><b>' + (cpMode === 'mbsfn' ? '6 (非 MBSFN 为 7)' : '7') + '</b></div>' +
+      '<div class="row"><span>UE 处理方式</span><b>' + (ok ? '视为多径, 软合并获分集增益' : '不能纳为多径, 产生符号间干扰') + '</b></div>';
+    $('#mbsfnNote').innerHTML = '<p><b>MBSFN 原理</b>: 多个小区在<b>相同时间/相同频率</b>发送相同无线信号, 在 UE 看来叠加信号就像多径, UE 可对来自多个基站的功率软合并, 获得分集增益. 用于 MBSFN 的 CP 比通常更长(扩展 CP), 以合并来自较远基站的信号, 代价是 0.5 ms 内从 7 个符号降到 6 个符号.</p>' +
+      '<p>缺少动态 CQI 反馈时, eMBMS 采用<b>半静态</b>的调制编码与功率配置; 物理层编码调制方案与单播相同 (Turbo, QPSK/16QAM/64QAM), 但无法按用户动态自适应.</p>';
+    buildSubframes();
+    $('#narr').innerHTML = '<div class="meta"><span>MBSFN</span><span class="badge">' + (cpMode === 'mbsfn' ? '扩展 CP' : '普通 CP') + '</span></div>' +
+      '<h2>' + (ok ? '两路信号可作为多径合并' : '到达时延超过 CP, 不能合并') + '</h2>' +
+      '<p>拖动 "基站间到达时延 \\(D\\)" 与切换 CP 类型: 当 <b>\\(D \\le \\mathrm{CP}\\)</b> 时, eNB 2 的延迟副本整体落在循环前缀/FFT 窗的保护范围内, UE 可以把两个小区信号当作多径进行软合并; 当 <b>\\(D &gt; \\mathrm{CP}\\)</b> 时, 延迟副本越过符号边界, 造成符号间干扰.</p>' +
+      '<div class="key"><b>要点</b>MBSFN 的 "长 CP" 是为远距离基站合并服务; 代价是符号数 7→6、CP 开销增加.</div>';
+    $('#ctl').innerHTML = '';
+    D.fit();
+  }
+  function buildSubframes() {
+    var nHtml = '';
+    for (var i = 0; i < 7; i++) nHtml += '<div class="sf-cell"><span class="cp" style="width:8%"></span>符号 ' + i + '</div>';
+    $('#sfNormal').innerHTML = nHtml;
+    var mHtml = '';
+    for (var j = 0; j < 6; j++) {
+      if (j < 2) mHtml += '<div class="sf-cell ctrl"><span class="cp" style="width:8%"></span>控制/CRS</div>';
+      else mHtml += '<div class="sf-cell mb"><span class="cp" style="width:20%"></span>MBSFN 数据<br>MBSFN RS</div>';
+    }
+    $('#sfMbsfn').innerHTML = mHtml;
+  }
+
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    tab = b.dataset.t;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    $('#paneArch').style.display = tab === 'arch' ? '' : 'none';
+    $('#paneMbsfn').style.display = tab === 'mbsfn' ? '' : 'none';
+    if (tab === 'arch') renderArch(); else renderMbsfn();
+    D.fit();
+  };
+  $('.arch').onclick = function (e) {
+    var b = e.target.closest('.box'); if (!b) return;
+    var e2 = b.dataset.e;
+    $$('.box').forEach(function (x) { x.classList.remove('on'); });
+    b.classList.add('on');
+    $('#archStep').innerHTML = '<div class="prose">' + ENT[e2] + '</div>';
+    D.fit();
+  };
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i != null) STEPS = +b.dataset.i;
+    else if (b.dataset.a === 'prev') STEPS = Math.max(0, STEPS - 1);
+    else if (b.dataset.a === 'next') STEPS = Math.min(HIGHLIGHTS.length - 1, STEPS + 1);
+    else if (b.dataset.a === 'reset') STEPS = 0;
+    renderArch();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (tab !== 'arch' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    STEPS = D.clamp(STEPS + (e.key === 'ArrowRight' ? 1 : -1), 0, HIGHLIGHTS.length - 1);
+    renderArch();
+  });
+  $('#selCp').onchange = function () { cpMode = this.value; renderMbsfn(); };
+  var renderMbsfnRaf = D.raf(renderMbsfn);
+  $('#rngDelay').oninput = function () { delay = +this.value; renderMbsfnRaf(); };
+  document.addEventListener('themechange', function () { if (tab === 'mbsfn') drawMbsfn(); });
+  addEventListener('resize', function () { if (tab === 'mbsfn') drawMbsfn(); });
+
+  renderArch(); buildSubframes();
+})();
+
+</script>
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diffie-Hellman 密钥交换演示</title>
+<style>
+  :root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+  :root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+  [data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+  code { font-family: var(--mono); font-size: .92em; }
+  .demo { background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+  .head { padding: 14px 18px 8px; }
+  .eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+  .head h1 { margin: 2px 0 4px; font-size: 16px; }
+  .lead { margin: 0; color: var(--muted); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 9px 18px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--sub); }
+  .ctl { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+  .ctl select, .ctl input[type=number] { font: 12.5px var(--mono); padding: 3px 6px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 6px; }
+  .ctl select:focus, .ctl input:focus { outline: none; border-color: var(--accent); }
+  .ctl input[type=number] { width: 4.2em; }
+  .ctl input[type=range] { width: 110px; accent-color: var(--accent); }
+  .ctl output { min-width: 1.7em; text-align: center; font: 600 13px var(--mono); color: var(--text); }
+  .presets { display: inline-flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .btn { border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 12px; padding: 3px 9px; border-radius: 8px; cursor: pointer; }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .err { width: 100%; font-size: 12px; color: var(--red); }
+  .err:empty { display: none; }
+  .body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .95fr); gap: 12px; padding: 12px 18px 6px; }
+  @media (max-width: 720px) { .body { grid-template-columns: minmax(0, 1fr); } }
+  .pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .pane-t b { color: var(--text); font-weight: 600; }
+  .flow { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: stretch; }
+  @media (max-width: 520px) { .flow { grid-template-columns: 1fr; } }
+  .party { border: 1px solid var(--line2); border-radius: 9px; background: var(--card); padding: 8px 9px; font-size: 12.5px; }
+  .party.alice { border-top: 3px solid var(--accent); }
+  .party.bob { border-top: 3px solid var(--green); }
+  .party h3 { margin: 0 0 4px; font-size: 12.5px; }
+  .party .secret { display: inline-block; margin-bottom: 4px; padding: 1px 6px; border-radius: 5px; background: var(--hl); color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+  .party.bob .secret { background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); }
+  .party .line { font: 11.5px/1.7 var(--mono); color: var(--muted); }
+  .party .line b { color: var(--text); }
+  .wire { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; min-width: 68px; }
+  .wire .msg { font: 11.5px var(--mono); color: var(--cyan); white-space: nowrap; padding: 2px 6px; border: 1px dashed color-mix(in srgb, var(--cyan) 45%, transparent); border-radius: 6px; }
+  .shared { margin-top: 9px; padding: 8px 10px; border-radius: 9px; background: var(--hl); border-left: 3px solid var(--accent); font-size: 12.5px; line-height: 1.75; }
+  .shared b { font: 600 14px var(--mono); color: var(--accent); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 8px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 5px 7px; }
+  .stat span { display: block; font-size: 10.5px; color: var(--muted); }
+  .stat b { font: 600 13px var(--mono); color: var(--text); }
+  .stat b.warn { color: var(--amber); }
+  .eaves { border: 1px solid color-mix(in srgb, var(--red) 35%, var(--line)); border-radius: 9px; background: var(--card); padding: 8px 9px; font-size: 12px; line-height: 1.75; }
+  .eaves h3 { margin: 0 0 4px; font-size: 12.5px; color: var(--red); }
+  .eaves .seen { font-family: var(--mono); color: var(--muted); }
+  .eaves .seen b { color: var(--text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0; font: 11px var(--mono); }
+  .chips span { padding: 1px 5px; border-radius: 5px; background: var(--sub); border: 1px solid var(--line); color: var(--muted); }
+  .chips span.hit { border-color: var(--red); color: var(--red); font-weight: 700; }
+  .eaves .result { color: var(--muted); }
+  .eaves .result b { color: var(--red); }
+  .note { font-size: 11.5px; color: var(--muted); line-height: 1.7; margin-top: 8px; }
+  .warnbox { margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: color-mix(in srgb, var(--amber) 12%, transparent); border-left: 3px solid var(--amber); font-size: 11.8px; line-height: 1.7; color: var(--muted); }
+  .warnbox b { color: var(--amber); }
+  .foot { padding: 8px 18px 12px; font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">DIFFIE-HELLMAN KEY EXCHANGE</div>
+    <h1>Diffie-Hellman 密钥交换</h1>
+    <p class="lead">公开参数 <code>p, g</code>; Alice 和 Bob 各自保留私密指数 <code>a, b</code>, 只交换 <code>A = g^a mod p</code> 与 <code>B = g^b mod p</code>, 最后算出相同的共享密钥 <code>K</code>.</p>
+  </div>
+  <div class="controls">
+    <label class="ctl">素数 p
+      <select id="p">
+        <option value="23">23</option>
+        <option value="29">29</option>
+        <option value="31">31</option>
+        <option value="47">47</option>
+        <option value="53">53</option>
+        <option value="97">97</option>
+      </select>
+    </label>
+    <label class="ctl">生成元 g <input id="g" type="number" value="5" min="2"></label>
+    <label class="ctl">Alice 私钥 a <input id="a" type="range" min="1" max="21" value="6"><output id="aval">6</output></label>
+    <label class="ctl">Bob 私钥 b <input id="b" type="range" min="1" max="21" value="15"><output id="bval">15</output></label>
+    <div class="presets">
+      <button class="btn" data-p="23" data-g="5" data-a="6" data-b="15">经典 a=6, b=15</button>
+      <button class="btn" data-p="47" data-g="5" data-a="7" data-b="11">p=47</button>
+      <button class="btn" data-p="97" data-g="5" data-a="12" data-b="23">p=97</button>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+  <div class="body">
+    <div class="pane">
+      <div class="pane-t"><b>交换过程</b> (公开信道上的消息任何人都能看到)</div>
+      <div class="flow">
+        <div class="party alice">
+          <h3>Alice</h3>
+          <div class="secret" id="aliceSecret">a = 6 (保密)</div>
+          <div class="line" id="aliceLine"></div>
+        </div>
+        <div class="wire">
+          <div class="msg" id="msgA">A →</div>
+          <div>公开信道</div>
+          <div class="msg" id="msgB">← B</div>
+        </div>
+        <div class="party bob">
+          <h3>Bob</h3>
+          <div class="secret" id="bobSecret">b = 15 (保密)</div>
+          <div class="line" id="bobLine"></div>
+        </div>
+      </div>
+      <div class="shared" id="shared"></div>
+      <div class="warnbox"><b>注意:</b> 未认证的 DH 不能抵抗中间人攻击. 攻击者可以分别与 Alice, Bob 建立两份共享密钥, 再转发/篡改消息. 实际协议需要用证书, 数字签名或预共享密钥认证通信双方 (TLS 1.3 中使用证书签名认证临时 DH 公钥).</div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>窃听者视角与群结构</b></div>
+      <div class="stats" id="stats"></div>
+      <div class="eaves" id="eaves"></div>
+      <div class="note" id="orderNote"></div>
+    </div>
+  </div>
+  <div class="foot">真实 DH 使用约 2048 比特以上的素数 (或 X25519 等椭圆曲线密钥交换). 小素数仅为了能手工计算与穷举; 当 <code>p</code> 很大时, 由 <code>A</code> 反推 <code>a</code> 的离散对数问题在计算上不可行.</div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    root.dataset.theme = (s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  theme();
+  if (P) new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+
+  var $ = function (id) { return document.getElementById(id); };
+  function powmod(a, e, p) {
+    var r = 1 % p; a = ((a % p) + p) % p; e = Math.max(0, Math.floor(e));
+    while (e > 0) {
+      if (e & 1) r = (r * a) % p;
+      a = (a * a) % p;
+      e = Math.floor(e / 2);
+    }
+    return r;
+  }
+  function orderOf(g, p) {
+    var v = 1;
+    for (var k = 1; k <= p; k++) {
+      v = (v * g) % p;
+      if (v === 1) return k;
+    }
+    return 0;
+  }
+  function discreteLog(g, h, p) {
+    var v = 1;
+    for (var x = 1; x <= p; x++) {
+      v = (v * g) % p;
+      if (v === h) return { x: x, powers: powersUpTo(g, x, p) };
+    }
+    return null;
+  }
+  function powersUpTo(g, k, p) {
+    var arr = [], v = 1;
+    for (var i = 1; i <= k; i++) { v = (v * g) % p; arr.push({ i: i, v: v }); }
+    return arr;
+  }
+
+  function render() {
+    var p = +$('p').value, g = +$('g').value, a = +$('a').value, b = +$('b').value;
+    var err = [];
+    if (a > p - 2) { a = p - 2; $('a').value = a; }
+    if (b > p - 2) { b = p - 2; $('b').value = b; }
+    $('a').max = p - 2; $('b').max = p - 2;
+    if (!Number.isInteger(g) || g < 2 || g > p - 1) {
+      err.push('g 需为 2..' + (p - 1) + ' 的整数');
+    } else {
+      var ord = orderOf(g, p);
+      // 检查 g 的阶是否小: 不是生成元时仍可使用, 但应提醒
+    }
+    if (err.length) {
+      $('err').textContent = err.join('; ');
+      return;
+    }
+    $('err').textContent = '';
+    $('aval').textContent = a; $('bval').textContent = b;
+
+    var A = powmod(g, a, p), B = powmod(g, b, p);
+    var K1 = powmod(B, a, p), K2 = powmod(A, b, p);
+
+    $('aliceSecret').textContent = 'a = ' + a + ' (保密)';
+    $('bobSecret').textContent = 'b = ' + b + ' (保密)';
+    $('aliceLine').innerHTML =
+      '计算 <b>A = g^a mod p = ' + g + '^' + a + ' mod ' + p + ' = ' + A + '</b><br>' +
+      '收到 B = ' + B + ', 计算 <b>K = B^a mod p = ' + B + '^' + a + ' mod ' + p + ' = ' + K1 + '</b>';
+    $('bobLine').innerHTML =
+      '计算 <b>B = g^b mod p = ' + g + '^' + b + ' mod ' + p + ' = ' + B + '</b><br>' +
+      '收到 A = ' + A + ', 计算 <b>K = A^b mod p = ' + A + '^' + b + ' mod ' + p + ' = ' + K2 + '</b>';
+    $('msgA').textContent = 'A = ' + A + ' →';
+    $('msgB').textContent = '← B = ' + B;
+    $('shared').innerHTML =
+      '<b>共享密钥 K = B^a ≡ A^b (mod p) = ' + K1 + '</b> &nbsp;' + (K1 === K2 ? '✓ 双方结果一致' : '✗ 不一致') + '<br>' +
+      '中间人只看到公开参数 <code>p = ' + p + '</code>, <code>g = ' + g + '</code> 与公开值 <code>A = ' + A + '</code>, <code>B = ' + B + '</code>; 不知道 <code>a</code> 或 <code>b</code> 时无法直接算出 <code>K</code>.';
+
+    var ord = orderOf(g, p);
+    $('stats').innerHTML =
+      '<div class="stat"><span>公开参数</span><b>p=' + p + ', g=' + g + '</b></div>' +
+      '<div class="stat"><span>ordₚ(g)</span><b class="' + (ord < p - 1 ? 'warn' : '') + '">' + ord + '</b></div>' +
+      '<div class="stat"><span>p - 1</span><b>' + (p - 1) + '</b></div>';
+
+    var dl = discreteLog(g, A, p);
+    var chips = '';
+    if (dl) {
+      var show = dl.powers.length <= 16 ? dl.powers : dl.powers.slice(0, 10).concat(dl.powers.slice(-1));
+      show.forEach(function (row, idx) {
+        if (dl.powers.length > 16 && idx === 10) chips += '<span>…</span>';
+        chips += '<span class="' + (row.i === dl.x ? 'hit' : '') + '">g^' + row.i + '=' + row.v + '</span>';
+      });
+      $('eaves').innerHTML =
+        '<h3>窃听者看到</h3>' +
+        '<div class="seen">p = <b>' + p + '</b>, g = <b>' + g + '</b>, A = <b>' + A + '</b>, B = <b>' + B + '</b></div>' +
+        '<div style="margin-top:5px">要从 A 反推 a, 暴力枚举 g^x mod p:</div>' +
+        '<div class="chips">' + chips + '</div>' +
+        '<div class="result">穷举 <b>' + dl.x + '</b> 步找到 a ≡ <b>' + dl.x + '</b> (mod ordₚ(g))' + (dl.x !== a ? ', 与所选 a = ' + a + ' 相差 ' + ord + ' 的倍数' : '') + '.</div>';
+    } else {
+      $('eaves').innerHTML = '<h3>窃听者看到</h3><div class="seen">p=<b>' + p + '</b>, g=<b>' + g + '</b>, A=<b>' + A + '</b>, B=<b>' + B + '</b></div><div class="result">未找到离散对数.</div>';
+    }
+    var note = '';
+    if (ord < p - 1) {
+      note = '注意: <code>g = ' + g + '</code> 不是模 ' + p + ' 的原根, 它的阶是 <code>' + ord + '</code>, 小于 <code>p-1 = ' + (p - 1) + '</code>. 此时公钥只落在大小为 ' + ord + ' 的子群中, 安全性按子群大小而非 p 估计; 实际使用中应选生成元, 或选择大素数阶子群 (q | p-1) 生成元.';
+    } else {
+      note = '<code>g = ' + g + '</code> 是模 ' + p + ' 的原根: 它的阶为 <code>φ(p) = p-1 = ' + (p - 1) + '</code>, 幂 <code>g^1, ..., g^' + (p - 1) + '</code> 遍历所有非零剩余类. 实际 DH 还会让 p 为安全素数或选择大素数阶子群, 避免小群攻击与 Pohlig-Hellman 分解.';
+    }
+    $('orderNote').innerHTML = note;
+  }
+
+  ['p', 'g', 'a', 'b'].forEach(function (id) { $(id).oninput = $(id).onchange = render; });
+  Array.prototype.forEach.call(document.querySelectorAll('.presets .btn'), function (b) {
+    b.onclick = function () {
+      $('p').value = b.dataset.p;
+      $('g').value = b.dataset.g;
+      $('a').max = +b.dataset.p - 2; $('b').max = +b.dataset.p - 2;
+      $('a').value = b.dataset.a; $('b').value = b.dataset.b;
+      render();
+    };
+  });
+  render();
+})();
+</script>
+</body>
+</html>

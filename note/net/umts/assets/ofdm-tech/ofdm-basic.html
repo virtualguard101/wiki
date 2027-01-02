@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OFDM 与 MIMO-OFDM 基本原理</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+.readout { display: grid; gap: 5px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.tabs .tab { font-size: 12px; padding: 2px 9px; }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>OFDM 与 MIMO-OFDM 基本原理</h1>
+    <p class="lead">把高速数据拆成 N 路低速并行子载波; 看 IFFT 波形, 循环前缀(CP)如何对抗多径, 以及 MIMO 如何在每个平坦子载波上独立工作.</p>
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-t="cp"><span class="dot"></span>串/并 + IFFT + CP</button>
+      <button class="tab" data-t="orth"><span class="dot"></span>子载波正交</button>
+      <button class="tab" data-t="mimo"><span class="dot"></span>MIMO-OFDM</button>
+    </div>
+  </div>
+  <div class="body">
+    <div id="paneCp">
+      <div class="pane">
+        <div class="pane-t"><b>时域波形与多径回波</b><span class="legend">
+          <span class="sw"><i style="background:var(--accent)"></i>OFDM 符号 x[n]</span>
+          <span class="sw"><i style="background:var(--green)"></i>循环前缀 CP</span>
+          <span class="sw"><i style="background:var(--amber)"></i>多径回波 (延迟 D)</span>
+        </span></div>
+        <canvas id="cvCp" style="height:250px"></canvas>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="pane">
+          <div class="pane-t"><b>参数</b></div>
+          <div class="ctl" style="border:0;padding:0 0 8px" id="cpCtl">
+            <label class="fld">子载波数 N
+              <select id="selN"><option>4</option><option selected>8</option><option>16</option></select>
+            </label>
+            <label class="fld">CP 长度 G <input type="range" id="rngG" min="0" max="8" value="2"><span class="val" id="vG">2</span></label>
+            <label class="fld">多径时延 D <input type="range" id="rngD" min="0" max="10" value="1"><span class="val" id="vD">1</span></label>
+            <button class="btn" id="btnSym">↻ 新符号</button>
+          </div>
+          <div class="readout" id="cpInfo"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-t"><b>关键直觉</b></div>
+          <div class="prose" id="cpNote"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="paneOrth" style="display:none">
+      <div class="pane">
+        <div class="pane-t"><b>子载波频谱: 相互重叠但正交</b><span class="legend">
+          <span class="sw"><i style="background:var(--blue)"></i>子载波 0</span>
+          <span class="sw"><i style="background:var(--green)"></i>子载波 1</span>
+          <span class="sw"><i style="background:var(--violet)"></i>子载波 2</span>
+          <span class="sw"><i style="background:var(--amber)"></i>子载波 3</span>
+        </span></div>
+        <canvas id="cvOrth" style="height:230px"></canvas>
+      </div>
+      <div class="pane" style="margin-top:12px">
+        <div class="pane-t"><b>调节子载波间隔</b></div>
+        <div class="ctl" style="border:0;padding:0 0 8px">
+          <label class="fld">\(\Delta f \cdot T\) <input type="range" id="rngDf" min="0.4" max="1.8" step="0.02" value="1"><span class="val" id="vDf">1.00</span></label>
+          <span class="pill" id="orthPill"></span>
+        </div>
+        <div class="readout" id="orthInfo"></div>
+        <div class="key" id="orthKey"></div>
+      </div>
+    </div>
+
+    <div id="paneMimo" style="display:none">
+      <div class="pane">
+        <div class="pane-t"><b>频域: 每个子载波信道近似平坦, 独立做 MIMO 检测</b><span class="faint">点击任意子载波切换信道矩阵</span></div>
+        <canvas id="cvMimo" style="height:240px"></canvas>
+      </div>
+      <div class="grid2" style="margin-top:12px">
+        <div class="pane">
+          <div class="pane-t"><b>选中子载波 k = <span id="mK">0</span></b><span class="tabs" style="margin:0">
+            <button class="tab on" id="mSiso">SISO</button><button class="tab" id="mMimo">2×2 MIMO</button></span></div>
+          <div class="readout" id="mimoInfo"></div>
+        </div>
+        <div class="pane">
+          <div class="pane-t"><b>为什么能结合?</b></div>
+          <div class="prose">
+            <p><b>OFDM</b> 把宽带频率选择性信道切成许多窄带子载波, 每个子载波上信道近似平坦 (一个复数增益 \(H_k\)).</p>
+            <p><b>MIMO</b> 再在每个平坦子载波上用多根天线形成独立空间流: \(Y_k = H_k X_k + N_k\), 接收端对每个子载波单独做 MIMO 检测(如迫零/MMSE).</p>
+            <p>这样同时拿到: 频率维 (OFDM 子载波), 时间维 (OFDM 符号), 空间维 (MIMO 层) 的三维资源, 实现高速率(空间复用)与高可靠(空时/空频分集).</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var tab = 'cp';
+  var cvCp = $('#cvCp'), cvOrth = $('#cvOrth'), cvMimo = $('#cvMimo');
+
+  // ---------- helpers ----------
+  function cadd(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+  function cmul(a, b) { return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
+  function cexp(t) { return [Math.cos(t), Math.sin(t)]; }
+  function text(c, s, x, y, col, font, align) { D.text(c, s, x, y, col, font, align); }
+  function axisLine(c, x1, y1, x2, y2) { D.line(c, [[x1, y1], [x2, y2]], D.css('--line2'), 1); }
+
+  // ---------- tab 1: OFDM + CP ----------
+  var N = 8, G = 2, Dly = 1, step = 0, seed = 7;
+  var sym = [];
+  function newSymbols() {
+    var r = D.rng(seed);
+    sym = [];
+    for (var k = 0; k < N; k++) {
+      var re = r() > 0.5 ? 1 : -1, im = r() > 0.5 ? 1 : -1;
+      sym.push([re / Math.SQRT2, im / Math.SQRT2]);
+    }
+  }
+  function ifft(X) {
+    var n = X.length, out = [];
+    for (var t = 0; t < n; t++) {
+      var s = [0, 0];
+      for (var k = 0; k < n; k++) {
+        var e = cexp(2 * Math.PI * k * t / n);
+        s[0] += X[k][0] * e[0] - X[k][1] * e[1];
+        s[1] += X[k][0] * e[1] + X[k][1] * e[0];
+      }
+      out.push([s[0] / Math.sqrt(n), s[1] / Math.sqrt(n)]);
+    }
+    return out;
+  }
+  function cpSeq() {
+    var x = ifft(sym);
+    var cp = G ? x.slice(N - G) : [];
+    return { x: x, full: cp.concat(x) };
+  }
+
+  var STEPS = [
+    { phase: '1 / 4', title: 'QAM 映射 + 串/并变换', text: '输入高速比特流先映射为 <b>N 个 QAM 数据符号</b> (这里用 QPSK: 每个符号 2 比特), 再经串/并变换变成 N 路低速并行数据. 原本码元周期为 \\(t_s\\), 并行后每个子载波上的符号周期变为 \\(T = N t_s\\), 抗多径能力随之增强.', key: '把 "高速单流" 拆成 "N 路低速并行流", 是 OFDM 抗多径的起点.' },
+    { phase: '2 / 4', title: 'N 个子载波叠加 = 一次 IFFT', text: '每路数据分别调制到正交子载波 \\(f_k = f_0 + k\Delta f\\) 上, 然后把 \\(N\\) 路波形相加得到时域 OFDM 符号 \\(x[n]\\) (蓝线). 数学上这正好是一次 <b>IDFT/IFFT</b>, 接收端一次 FFT 就能把子载波分开.', key: '实际系统不用 N 个振荡器和滤波器, 一次 IFFT/FFT 完成全部调制解调.' },
+    { phase: '3 / 4', title: '插入循环前缀 CP', text: '把 OFDM 符号末尾 \\(G\\) 个采样复制到符号开头 (绿色区域), 形成保护间隔. CP 使信道与信号之间变成<b>循环卷积</b>, 只要多径时延不超过 \\(G\\), FFT 窗内就不会出现前一个符号的尾巴.', key: 'CP = 保护间隔 + 循环扩展; 代价是占用额外功率和时间, 降低频谱效率.' },
+    { phase: '4 / 4', title: '多径回波与 CP 长度的关系', text: '橙线是经过多径信道后延迟 <b>D</b> 个采样、幅度 0.5 的回波. 当前 <b>G = {G}, D = {D}</b>: {status} 接收端从 CP 结束后开始取长度为 N 的 FFT 窗.', key: '{key}' }
+  ];
+
+  function drawCp() {
+    var o = D.cvs(cvCp), c = o.c, w = o.w, h = o.h;
+    var padL = 34, padR = 12, padT = 22, padB = 26;
+    var L = N + G;
+    var seq = cpSeq();
+    var full = seq.full;
+    var x0 = padL, x1 = w - padR, yMid = padT + (h - padT - padB) / 2;
+    var plotH = (h - padT - padB) / 2 - 6;
+    var maxAbs = 1e-6;
+    full.forEach(function (v) { maxAbs = Math.max(maxAbs, Math.abs(v[0])); });
+    var amp = plotH * 0.92 / maxAbs; // fit waveform into plot area
+    var dx = (x1 - x0) / Math.max(L + Dly, 1);
+    var sx = function (i) { return x0 + (i + 0.5) * dx; };
+    // background regions
+    c.fillStyle = D.css('--card'); c.fillRect(padL, padT, x1 - padL, h - padT - padB);
+    if (G) {
+      c.fillStyle = 'rgba(95,207,143,.10)';
+      c.fillRect(x0, padT, G * dx, h - padT - padB);
+    }
+    // grid center
+    axisLine(c, x0, yMid, x1, yMid);
+    axisLine(c, x0, padT, x0, h - padB);
+    text(c, '采样点 n', x1, h - padB + 12, D.css('--faint'), '11px ' + D.css('--font'), 'right');
+    // echoes (only from step >=3)
+    var alpha = 0.5;
+    if (step >= 3) {
+      var ech = [];
+      for (var i = 0; i < full.length; i++) {
+        var xi = i + Dly;
+        if (xi < L + Dly) {
+          var val = full[i][0] * alpha;
+          var px = x0 + (xi + 0.5) * dx;
+          ech.push([px, yMid - val * amp]);
+        }
+      }
+      // draw echo polyline offset slightly; build per-sample connected segments
+      c.save(); c.strokeStyle = D.css('--amber'); c.globalAlpha = 0.85; c.lineWidth = 1.6; c.beginPath();
+      var started = false;
+      for (var k = 0; k < ech.length; k++) {
+        if (!started) { c.moveTo(ech[k][0], ech[k][1]); started = true; } else c.lineTo(ech[k][0], ech[k][1]);
+      }
+      c.stroke(); c.restore();
+    }
+    // waveform
+    var pts = [];
+    for (var i = 0; i < L; i++) {
+      var val = full[i][0];
+      var color = i < G ? D.css('--green') : D.css('--accent');
+      if (i < G) {
+        pts.push([sx(i), yMid - val * amp, color]);
+      }
+    }
+    // draw useful part and CP separately for color
+    function drawWave(start, end, color) {
+      c.save(); c.strokeStyle = color; c.lineWidth = 2; c.beginPath();
+      var first = true;
+      for (var i = start; i < end; i++) {
+        var px = sx(i), py = yMid - full[i][0] * amp;
+        if (first) { c.moveTo(px, py); first = false; } else c.lineTo(px, py);
+      }
+      c.stroke(); c.restore();
+      // sample dots
+      c.save(); c.fillStyle = color;
+      for (var j = start; j < end; j++) { c.beginPath(); c.arc(sx(j), yMid - full[j][0] * amp, 2.2, 0, 7); c.fill(); }
+      c.restore();
+    }
+    if (G) drawWave(0, G, D.css('--green'));
+    drawWave(G, L, D.css('--accent'));
+    // FFT window markers
+    var wx1 = sx(G) - dx / 2, wx2 = sx(L - 1) + dx / 2;
+    c.save(); c.strokeStyle = D.css('--cyan'); c.setLineDash([4, 4]); c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(wx1, padT - 4); c.lineTo(wx1, h - padB); c.moveTo(wx2, padT - 4); c.lineTo(wx2, h - padB); c.stroke(); c.restore();
+    text(c, 'FFT 窗', (wx1 + wx2) / 2, padT - 12, D.css('--cyan'), '11px ' + D.css('--font'), 'center');
+    // labels
+    if (G) text(c, 'CP', sx((G - 1) / 2), h - padB + 12, D.css('--green'), '11px ' + D.css('--font'), 'center');
+    text(c, '1 个 OFDM 符号', sx(G + (N - 1) / 2), h - padB + 12, D.css('--muted'), '11px ' + D.css('--font'), 'center');
+    // ISI overflow marker
+    if (step >= 3 && Dly > G) {
+      var xb = sx(L - 1) + (Dly - G) * dx;
+      c.save(); c.fillStyle = D.css('--red'); c.globalAlpha = 0.18;
+      c.fillRect(xb, padT, Math.min(dx * G, x1 - xb), h - padT - padB); c.restore();
+      if (xb < x1 - 8) text(c, '回波越界 → ISI', Math.min(xb + 6, x1 - 4), padT + 10, D.css('--red'), '10.5px ' + D.css('--font'), 'left');
+    }
+  }
+
+  function updateCp() {
+    $('#vG').textContent = G; $('#vD').textContent = Dly;
+    $('#rngG').max = Math.max(1, Math.floor(N / 2));
+    if (G > N / 2) { G = Math.floor(N / 2); $('#rngG').value = G; $('#vG').textContent = G; }
+    var ok = Dly <= G;
+    $('#cpInfo').innerHTML =
+      '<div class="row"><span>子载波数 N</span><b>' + N + '</b></div>' +
+      '<div class="row"><span>符号周期 \\(T = N t_s\\)</span><b>\\(T = ' + N + 't_s\\)</b></div>' +
+      '<div class="row"><span>CP 长度 \\(G\\)</span><b>' + G + ' 采样</b></div>' +
+      '<div class="row"><span>多径时延 \\(D\\)</span><b>' + Dly + ' 采样</b></div>' +
+      '<div class="row"><span>ISI/ICI 判断</span>' + (ok
+        ? '<span class="pill ok">\\(D \\le G\\), 无 ISI</span>'
+        : '<span class="pill bad">\\(D &gt; G\\), 有 ISI</span>') + '</div>';
+    $('#cpNote').innerHTML = '<p>为什么 <b>CP 要复制末尾而不是补零</b>? 补零只能在时域隔开符号, 频域中多径仍会把相邻子载波搅在一起(ICI). 把末尾一段复制到开头后, 接收端去掉 CP, 剩下的信号恰好是 <b>发送符号与信道的循环卷积</b>.</p>' +
+      '<p>循环卷积做 DFT 后变成<b>逐子载波相乘</b> \\(Y_k = H_k X_k + Z_k\\), 原本频率选择性的宽带信道就被拆成 N 个平坦子信道, 每个只需单抽头均衡.</p>';
+    // update step text interpolation
+    STEPS[3].text = '橙线是经过多径信道后延迟 \\(D\\) 个采样、幅度 0.5 的回波. 当前 \\(G\\) = ' + G + ', \\(D\\) = ' + Dly + ': ' +
+      (ok ? '时延 ≤ CP, 回波落在 CP 内, 不侵入 FFT 窗 → <b>没有 ISI/ICI</b>, 子载波仍正交.' :
+            '时延 &gt; CP, 回波越过符号边界侵入下一个符号 → <b>产生 ISI 与 ICI</b>. 增大 CP(或减小覆盖距离)可解决, 但 CP 开销也会增加.') +
+      ' 接收端从 CP 结束后开始取长度为 N 的 FFT 窗.';
+    STEPS[3].key = ok ? '当前 \\(D \\le G\\): CP 足够, 多径被吸收.' : '当前 \\(D > G\\): CP 不够, 回波越过符号边界造成干扰.';
+    drawCp();
+    if (tab === 'cp') showNarr();
+  }
+
+  function showNarr() {
+    var s = STEPS[step];
+    $('#narr').innerHTML = '<div class="meta"><span>第 ' + (step + 1) + ' 步 / 共 ' + STEPS.length + ' 步</span><span class="badge">' + s.phase + '</span></div>' +
+      '<h2>' + s.title + '</h2><p>' + s.text + '</p><div class="key"><b>要点</b>' + s.key + '</div>';
+    renderCtl();
+    D.fit();
+  }
+  function renderCtl() {
+    var ctl = $('#ctl');
+    ctl.innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button><button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<div class="dots">' + STEPS.map(function (_, k) { return '<button data-i="' + k + '"' + (k === step ? ' class="on"' : k < step ? ' class="done"' : '') + '></button>'; }).join('') + '</div>' +
+      '<button class="btn" data-a="reset">↺ 重置</button><span class="hint">第 ' + (step + 1) + ' / ' + STEPS.length + ' 步</span>';
+    ctl.querySelector('[data-a="prev"]').disabled = step === 0;
+    ctl.querySelector('[data-a="next"]').disabled = step === STEPS.length - 1;
+  }
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.i != null) step = +b.dataset.i;
+    else if (b.dataset.a === 'prev') step = Math.max(0, step - 1);
+    else if (b.dataset.a === 'next') step = Math.min(STEPS.length - 1, step + 1);
+    else if (b.dataset.a === 'reset') { step = 0; }
+    updateCp(); showNarr();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (tab !== 'cp' || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    step = D.clamp(step + (e.key === 'ArrowRight' ? 1 : -1), 0, STEPS.length - 1);
+    updateCp(); showNarr();
+  });
+  var updateCpRaf = D.raf(updateCp), updateOrthRaf = D.raf(updateOrth);
+  $('#selN').onchange = function () {
+    N = +this.value; newSymbols();
+    if (G > Math.floor(N / 2)) { G = Math.floor(N / 2); $('#rngG').value = G; }
+    Dly = Math.min(Dly, N);
+    updateCp();
+  };
+  $('#rngG').oninput = function () { G = +this.value; updateCpRaf(); };
+  $('#rngD').oninput = function () { Dly = +this.value; updateCpRaf(); };
+  $('#btnSym').onclick = function () { seed = (seed * 48271 + 11) % 2147483647; newSymbols(); updateCp(); };
+
+  // ---------- tab 2: orthogonality ----------
+  var dfT = 1.0;
+  function sinc(x) { return Math.abs(x) < 1e-9 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x); }
+  function drawOrth() {
+    var o = D.cvs(cvOrth), c = o.c, w = o.w, h = o.h;
+    var padL = 38, padR = 14, padT = 14, padB = 26;
+    var fmin = -0.8, fmax = 3 * dfT + 0.8;
+    var xOf = function (f) { return padL + (f - fmin) / (fmax - fmin) * (w - padL - padR); };
+    var yOf = function (v) { return h - padB - v * (h - padT - padB); };
+    c.fillStyle = D.css('--card'); c.fillRect(padL, padT, w - padL - padR, h - padT - padB);
+    axisLine(c, padL, h - padB, w - padR, h - padB);
+    axisLine(c, padL, padT, padL, h - padB);
+    for (var k = -2; k <= 3; k++) {
+      text(c, String(k), xOf(k), h - padB + 12, D.css('--faint'), '10.5px ' + D.css('--mono'), 'center');
+    }
+    text(c, 'f · T', w - padR, h - padB + 12, D.css('--faint'), '10.5px ' + D.css('--mono'), 'right');
+    text(c, '|频谱|', padL - 4, padT + 6, D.css('--faint'), '10px ' + D.css('--font'), 'right');
+    var cols = ['--blue', '--green', '--violet', '--amber'];
+    for (var k = 0; k < 4; k++) {
+      var pts = [];
+      for (var i = 0; i <= 320; i++) {
+        var f = fmin + (fmax - fmin) * i / 320;
+        var arg = (f - k * dfT);
+        var v = Math.abs(sinc(arg));
+        pts.push([xOf(f), yOf(v)]);
+      }
+      D.line(c, pts, D.css(cols[k]), 1.8);
+      c.save(); c.fillStyle = D.css(cols[k]);
+      for (var j = 0; j < 4; j++) {
+        if (j !== k) {
+          var xv = xOf(j * dfT), yv = yOf(Math.abs(sinc((j - k) * dfT)));
+          c.beginPath(); c.arc(xv, yv, 3, 0, 7); c.fill();
+        }
+      }
+      c.restore();
+      // center marker
+      text(c, 'k=' + k, xOf(k * dfT), padT + 8, D.css(cols[k]), '10.5px ' + D.css('--mono'), 'center');
+    }
+    // sample vertical lines at centers
+    c.save(); c.strokeStyle = D.css('--line2'); c.setLineDash([2, 4]);
+    for (var k2 = 0; k2 < 4; k2++) { c.beginPath(); c.moveTo(xOf(k2 * dfT), padT); c.lineTo(xOf(k2 * dfT), h - padB); c.stroke(); }
+    c.restore();
+  }
+  function updateOrth() {
+    $('#vDf').textContent = dfT.toFixed(2);
+    var s = sinc(dfT);
+    var mag = Math.abs(s);
+    var ok = mag < 0.05;
+    $('#orthPill').className = 'pill ' + (ok ? 'ok' : 'bad');
+    $('#orthPill').textContent = ok ? '正交 ✓' : '不正交, 产生 ICI';
+    $('#orthInfo').innerHTML =
+      '<div class="row"><span>相邻子载波间隔</span><b>\\(\\Delta f \\cdot T\\) = ' + dfT.toFixed(2) + '</b></div>' +
+      '<div class="row"><span>归一化相关值 \\(|\\mathrm{sinc}(\\Delta f T)|\\)</span><b>' + mag.toFixed(3) + '</b></div>' +
+      '<div class="row"><span>一个周期内积分</span><b>' + (ok ? '0' : (s >= 0 ? '+' : '') + s.toFixed(3)) + '</b></div>';
+    $('#orthKey').innerHTML = ok
+      ? '<b>要点</b>频谱虽然重叠, 但在其他子载波的中心频点上本子载波频谱恰好为 0, 因此接收端混频并积分时不会串扰. 这就是 OFDM 比传统 FDM 频谱利用更高的原因.'
+      : '<b>注意</b>\\(\\Delta f T\\) 偏离整数(理想为 1)时, 各子载波在采样点处不再为零, 积分不能完全分离 → 子载波间干扰(ICI). 所以 OFDM 对频率同步要求很高.';
+    drawOrth();
+  }
+  $('#rngDf').oninput = function () { dfT = +this.value; updateOrthRaf(); };
+
+  // ---------- tab 3: MIMO-OFDM ----------
+  var mK = 0, mMimo = true;
+  var H = [];
+  function genH() {
+    var r = D.rng(11);
+    H = [];
+    for (var k = 0; k < 8; k++) {
+      var mag = 0.55 + 0.7 * Math.abs(Math.sin(k * 0.9 + 0.5)) + 0.15 * r();
+      var ph = r() * 6.28;
+      // 2x2 for MIMO; SISO uses average
+      var h11 = [mag * Math.cos(ph), mag * Math.sin(ph)];
+      var h22 = [mag * 0.9 * Math.cos(ph + 0.6), mag * 0.9 * Math.sin(ph + 0.6)];
+      var h12 = [0.3 * mag * Math.cos(ph + 1.4), 0.3 * mag * Math.sin(ph + 1.4)];
+      var h21 = [0.25 * mag * Math.cos(ph - 0.8), 0.25 * mag * Math.sin(ph - 0.8)];
+      H.push({ mag: mag, ph: ph, mat: [[h11, h12], [h21, h22]] });
+    }
+  }
+  function fmtC(z) { return z[0].toFixed(2) + (z[1] >= 0 ? ' + ' : ' - ') + Math.abs(z[1]).toFixed(2) + 'j'; }
+  function drawMimo() {
+    var o = D.cvs(cvMimo), c = o.c, w = o.w, h = o.h;
+    var padL = 38, padR = 14, padT = 22, padB = 28;
+    axisLine(c, padL, h - padB, w - padR, h - padB);
+    axisLine(c, padL, padT, padL, h - padB);
+    text(c, '子载波 k', w - padR, h - padB + 13, D.css('--faint'), '10.5px ' + D.css('--font'), 'right');
+    text(c, '|H_k|', padL - 4, padT, D.css('--faint'), '10.5px ' + D.css('--mono'), 'right');
+    var bw = (w - padL - padR) / 8;
+    var maxM = 1.4;
+    for (var k = 0; k < 8; k++) {
+      var x = padL + k * bw + bw * 0.16, bw2 = bw * 0.68;
+      var bh = (H[k].mag / maxM) * (h - padT - padB);
+      c.save();
+      c.fillStyle = k === mK ? D.css('--accent') : D.css('--blue');
+      c.globalAlpha = k === mK ? 0.9 : 0.5;
+      c.beginPath(); c.roundRect(x, h - padB - bh, bw2, bh, 4); c.fill();
+      c.restore();
+      text(c, 'k=' + k, padL + (k + 0.5) * bw, h - padB + 13, k === mK ? D.css('--accent') : D.css('--faint'), '10px ' + D.css('--mono'), 'center');
+      if (k === mK) {
+        c.save(); c.strokeStyle = D.css('--accent'); c.lineWidth = 1.5;
+        c.beginPath(); c.roundRect(x - 2, h - padB - bh - 2, bw2 + 4, bh + 4, 5); c.stroke(); c.restore();
+      }
+    }
+    var xl = padL + (mK + 0.5) * bw;
+    c.save(); c.strokeStyle = D.css('--accent'); c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(xl, padT); c.lineTo(xl, h - padB); c.stroke(); c.restore();
+    text(c, '每个子载波带宽窄 → 信道近似平坦', padL + 6, padT - 10, D.css('--muted'), '11px ' + D.css('--font'), 'left');
+  }
+  function updateMimo() {
+    $('#mK').textContent = mK;
+    var r = H[mK], mat = r.mat;
+    if (mMimo) {
+      $('#mimoInfo').innerHTML =
+        '<div class="row"><span>发送 \\(x = [x_1, x_2]^{\\mathsf{T}}\\)</span><span>2 路空间流</span></div>' +
+        '<div class="row"><span>信道矩阵 \\(H_k\\)</span><b>\\(H_k = \\begin{bmatrix}' + fmtC(mat[0][0]) + ' & ' + fmtC(mat[0][1]) + ' \\\\ ' + fmtC(mat[1][0]) + ' & ' + fmtC(mat[1][1]) + '\\end{bmatrix}\\)</b></div>' +
+        '<div class="row"><span>接收模型</span><b>\\(Y_k = H_k X_k + N_k\\)</b></div>' +
+        '<div class="row"><span>检测方式</span><span>每子载波独立求逆/MMSE → 恢复 \\(x_1, x_2\\)</span></div>' +
+        '<div class="key"><b>空间复用</b>同一时频资源上并行发 2 路数据, 不增加带宽即可提高速率.</div>';
+    } else {
+      var h = mat[0][0];
+      $('#mimoInfo').innerHTML =
+        '<div class="row"><span>发送 \\(x\\)</span><span>1 路数据</span></div>' +
+        '<div class="row"><span>等效信道 \\(H_k\\)</span><b>\\(H_k = ' + fmtC(h) + '\\)</b></div>' +
+        '<div class="row"><span>均衡</span><b>\\(\\hat{x} = Y_k / H_k\\)</b></div>' +
+        '<div class="row"><span>特点</span><span>每个子载波只需单抽头复数除法</span></div>' +
+        '<div class="key"><b>平坦衰落</b>OFDM 把频率选择性信道切成了子载波上平坦的标量信道.</div>';
+    }
+    drawMimo();
+  }
+  cvMimo.onclick = function (e) {
+    var r = cvMimo.getBoundingClientRect();
+    var x = e.clientX - r.left;
+    var k = Math.floor((x - 38) / ((r.width - 52) / 8));
+    if (k >= 0 && k < 8) { mK = k; updateMimo(); }
+  };
+  $('#mSiso').onclick = function () { mMimo = false; this.classList.add('on'); $('#mMimo').classList.remove('on'); updateMimo(); };
+  $('#mMimo').onclick = function () { mMimo = true; this.classList.add('on'); $('#mSiso').classList.remove('on'); updateMimo(); };
+
+  // ---------- tabs ----------
+  $('#tabs').onclick = function (e) {
+    var b = e.target.closest('.tab'); if (!b) return;
+    tab = b.dataset.t;
+    $$('#tabs .tab').forEach(function (t) { t.classList.toggle('on', t === b); });
+    $('#paneCp').style.display = tab === 'cp' ? '' : 'none';
+    $('#paneOrth').style.display = tab === 'orth' ? '' : 'none';
+    $('#paneMimo').style.display = tab === 'mimo' ? '' : 'none';
+    if (tab === 'cp') { updateCp(); showNarr(); }
+    else { $('#narr').innerHTML = ''; $('#ctl').innerHTML = ''; }
+    if (tab === 'orth') { D.fit(); updateOrth(); }
+    if (tab === 'mimo') { D.fit(); updateMimo(); }
+    D.fit();
+  };
+
+  newSymbols(); genH();
+  updateCp(); showNarr();
+  document.addEventListener('themechange', function () { drawCp(); drawOrth(); drawMimo(); });
+  addEventListener('resize', function () { if (tab === 'cp') drawCp(); else if (tab === 'orth') drawOrth(); else drawMimo(); });
+})();
+
+</script>
+</body>
+</html>

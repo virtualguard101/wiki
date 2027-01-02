@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卷积编码演示</title>
+<style>
+
+:root { --font: "LXGW WenKai Screen", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; --mono: "Cascadia Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace; }
+:root, [data-theme="dark"] { --card: #232631; --sub: #1b1e27; --line: rgba(255,255,255,.08); --line2: rgba(255,255,255,.16); --text: #e3e5ea; --muted: #9ba2ae; --faint: #6c7380; --accent: #8c9eff; --hl: rgba(140,158,255,.16); --blue: #7aa7ff; --green: #5fcf8f; --amber: #f2b552; --red: #f07a83; --cyan: #5fd0dc; --violet: #c59cf0; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.18); }
+[data-theme="light"] { --card: #ffffff; --sub: #f5f6f8; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.16); --text: #1f2328; --muted: #59616b; --faint: #8b929c; --accent: #3f51b5; --hl: rgba(63,81,181,.10); --blue: #2f6fde; --green: #1b9a55; --amber: #b7770a; --red: #d43f55; --cyan: #0e8fa1; --violet: #8b4fd1; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; }
+body { padding: 4px 4px 12px; font: 14px/1.6 var(--font); color: var(--text); }
+code, .mono { font-family: var(--mono); font-size: .92em; }
+.demo { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.head { padding: 14px 18px 10px; }
+.eyebrow { font-size: 11px; letter-spacing: .14em; color: var(--accent); font-weight: 700; }
+.head h1 { margin: 2px 0 4px; font-size: 16px; }
+.lead { margin: 0; color: var(--muted); font-size: 13px; }
+.tabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 3px; border-radius: 10px; background: var(--sub); border: 1px solid var(--line); }
+.tab { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab.on { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.tab .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.body { display: grid; gap: 12px; padding: 0 18px 14px; }
+.pane { background: var(--sub); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+.pane-t { font-size: 12px; color: var(--muted); margin-bottom: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.pane-t b { color: var(--text); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 12px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 720px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.narr { padding: 12px 18px; border-top: 1px solid var(--line); }
+.meta { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.badge { padding: 0 8px; border-radius: 999px; background: var(--hl); color: var(--accent); font-weight: 600; }
+.narr h2 { margin: 4px 0; font-size: 15px; }
+.narr p { margin: 0; font-size: 13.5px; line-height: 1.75; }
+.key { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: var(--hl); border-left: 3px solid var(--accent); }
+.key b { color: var(--accent); margin-right: 8px; }
+.key.warn { background: color-mix(in srgb, var(--red) 12%, transparent); border-left-color: var(--red); }
+.key.warn b { color: var(--red); }
+.ctl { display: flex; align-items: center; gap: 8px; padding: 10px 18px 14px; flex-wrap: wrap; border-top: 1px solid var(--line); }
+.btn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 8px; cursor: pointer; transition: border-color .15s, opacity .15s; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+[data-theme="dark"] .btn.pri { color: #14172a; }
+.btn.on { border-color: var(--accent); background: var(--hl); color: var(--accent); }
+.dots { display: flex; gap: 6px; margin: 0 4px; }
+.dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 99px; background: var(--line2); cursor: pointer; transition: all .2s; }
+.dots button.done { background: color-mix(in srgb, var(--accent) 45%, transparent); }
+.dots button.on { width: 22px; background: var(--accent); }
+.hint { margin-left: auto; font-size: 12px; color: var(--faint); }
+kbd { font: 11px var(--mono); padding: 0 5px; margin-right: 2px; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 4px; }
+select, input[type="number"], input[type="text"] { font: inherit; font-size: 13px; color: var(--text); background: var(--card); border: 1px solid var(--line2); border-radius: 8px; padding: 4px 8px; }
+input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+input[type="checkbox"] { accent-color: var(--accent); }
+label.fld { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.val { font: 600 12px var(--mono); color: var(--accent); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tbl th, .tbl td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+.tbl th { color: var(--muted); font-weight: 600; background: var(--card); }
+.pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 99px; font-size: 11.5px; border: 1px solid var(--line2); background: var(--card); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--green); border-color: color-mix(in srgb, var(--green) 50%, transparent); background: color-mix(in srgb, var(--green) 10%, var(--card)); }
+.pill.bad { color: var(--red); border-color: color-mix(in srgb, var(--red) 50%, transparent); background: color-mix(in srgb, var(--red) 10%, var(--card)); }
+.pill.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 50%, transparent); background: color-mix(in srgb, var(--amber) 10%, var(--card)); }
+.muted { color: var(--muted); }
+.faint { color: var(--faint); }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.sw { display: inline-flex; align-items: center; gap: 5px; }
+.sw i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+canvas { display: block; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.readout { display: grid; gap: 6px; font-size: 12.5px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+.badge2 { display: inline-block; padding: 0 6px; border-radius: 5px; font: 600 11px var(--mono); }
+mjx-container mjx-assistive-mml { position: absolute !important; top: 0; left: 0; clip: rect(1px, 1px, 1px, 1px) !important; width: 1px !important; height: 1px !important; overflow: hidden !important; display: block !important; padding: 0 !important; border: 0 !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+
+.reg-wrap { overflow-x: auto; }
+.reg-row { display: grid; grid-template-columns: repeat(7, minmax(52px, 1fr)); gap: 4px; min-width: 400px; }
+.reg-cell { border: 1px solid var(--line2); background: var(--card); border-radius: 8px; padding: 5px 4px; text-align: center; }
+.reg-cell .lbl { font-size: 10px; color: var(--muted); font-family: var(--mono); }
+.reg-cell .bit { font: 700 18px var(--mono); color: var(--text); margin-top: 1px; }
+.reg-cell.input { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, var(--card)); }
+.reg-cell.input .bit { color: var(--blue); }
+.reg-cell.changed { box-shadow: 0 0 0 2px var(--hl); }
+.gen-rows { display: grid; gap: 4px; margin-top: 8px; min-width: 400px; }
+.gen-row { display: grid; grid-template-columns: 90px repeat(7, minmax(52px, 1fr)) 42px; gap: 4px; align-items: center; }
+.gen-row .glbl { font: 600 10.5px var(--mono); color: var(--muted); line-height: 1.35; }
+.gen-row .glbl small { display: block; color: var(--faint); font-weight: 400; font-size: 9.5px; }
+.tap { height: 26px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font: 600 11px var(--mono); border: 1px solid var(--line); background: var(--sub); color: var(--faint); }
+.tap.on { background: color-mix(in srgb, var(--amber) 25%, var(--card)); border-color: color-mix(in srgb, var(--amber) 60%, transparent); color: var(--amber); }
+.tap.on.one { box-shadow: inset 0 0 0 1px var(--amber); }
+.out-bit { width: 30px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font: 700 14px var(--mono); border: 1px solid var(--line2); color: var(--muted); }
+.out-bit.set { color: var(--green); border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--card)); }
+.out-line { margin-top: 10px; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); min-width: 400px; }
+.out-line .obits { font: 700 14px var(--mono); color: var(--accent); }
+.readout { display: grid; gap: 4px; font-size: 12px; }
+.readout .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.readout .row b { color: var(--accent); font-family: var(--mono); font-size: 11.5px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font-size: 12.5px; line-height: 1.7; }
+.card b { color: var(--text); }
+.card code { color: var(--cyan); }
+.outstream { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 30px; }
+.oblock { display: inline-flex; gap: 2px; padding: 2px 4px; border-radius: 6px; background: var(--sub); border: 1px solid var(--line); }
+.oblock.cur { border-color: var(--accent); background: var(--hl); }
+.oblock span { font: 600 11px var(--mono); color: var(--muted); }
+.oblock.cur span { color: var(--accent); }
+.prose { font-size: 13px; line-height: 1.7; }
+.prose p { margin: 0 0 6px; }
+.prose p:last-child { margin-bottom: 0; }
+.prose code { color: var(--cyan); }
+
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <div class="head">
+    <div class="eyebrow">交互演示</div>
+    <h1>卷积编码: LTE 截尾卷积码 (\(L=7\), 码率 \(1/3\))</h1>
+    <p class="lead">输入比特进入 6 级移位寄存器, 三个生成多项式 \(G_0=133_8,\ G_1=171_8,\ G_2=165_8\) 各自抽头做模 2 加法, 每输入 1 比特输出 3 比特. 单步观察移位、抽头与异或.</p>
+  </div>
+  <div class="body">
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>编码器: 当前 7 比特窗口</b><span class="faint">窗口 = \([u_t, D_1, \dots, D_6]\)</span></div>
+        <div class="reg-wrap">
+          <div class="reg-row" id="winRow"></div>
+          <div class="gen-rows" id="genRows"></div>
+          <div class="out-line" id="outLine"></div>
+        </div>
+        <div class="legend" style="margin-top:8px">
+          <span class="sw"><i style="background:var(--blue)"></i>当前输入 \(u_t\)</span>
+          <span class="sw"><i style="background:var(--sub);border:1px solid var(--line2)"></i>寄存器 \(D_1,\dots,D_6\)</span>
+          <span class="sw"><i style="background:var(--amber)"></i>抽头系数为 1 (参与异或)</span>
+        </div>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>当前步骤</b><span class="pill" id="stepPill"></span></div>
+        <div class="readout" id="stepInfo"></div>
+        <div class="card" id="trellisBox" style="margin-top:8px"></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="pane">
+        <div class="pane-t"><b>设置输入</b></div>
+        <div class="ctl" style="border:0;padding:0 0 8px">
+          <label class="fld">比特流 <input type="text" id="txtBits" value="10110011" maxlength="12" style="width:130px"></label>
+          <button class="btn pri" id="btnApply">应用并重置</button>
+          <span class="faint" style="font-size:11.5px">长度 6~12; 截尾初始状态 = 输入最后 6 位</span>
+        </div>
+        <div class="outstream" id="outStream"></div>
+      </div>
+      <div class="pane">
+        <div class="pane-t"><b>生成多项式</b></div>
+        <table class="tbl" id="polyTbl"></table>
+      </div>
+    </div>
+    <div class="pane">
+      <div class="pane-t"><b>编码过程记录</b><span class="faint">每行对应输入 1 比特产生的 3 输出比特</span></div>
+      <table class="tbl" id="histTbl"></table>
+    </div>
+  </div>
+  <div class="narr" id="narr"></div>
+  <div class="ctl" id="ctl"></div>
+</div>
+
+<script>
+
+var D = (function () {
+  var root = document.documentElement, P = null;
+  try { if (parent !== window && parent.document.body) P = parent.document; } catch (e) {}
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var lastTheme = '';
+  function theme() {
+    var s = P && P.body.getAttribute('data-md-color-scheme');
+    var dark = s ? s === 'slate' : matchMedia('(prefers-color-scheme: dark)').matches;
+    var t = dark ? 'dark' : 'light';
+    root.dataset.theme = t;
+    if (t !== lastTheme) { lastTheme = t; document.dispatchEvent(new Event('themechange')); }
+  }
+  theme();
+  if (P) {
+    new MutationObserver(theme).observe(P.body, { attributes: true, attributeFilter: ['data-md-color-scheme'] });
+    P.querySelectorAll('link[rel="stylesheet"][href*="webfonts"]').forEach(function (l) {
+      var n = document.createElement('link'); n.rel = 'stylesheet'; n.href = l.href; document.head.appendChild(n);
+    });
+  }
+  var fitPending = false, lastH = 0, fitHoldUntil = 0, fitRetry = 0;
+  function fitNow(force) {
+    try {
+      if (!frameElement) return;
+      if (!force && performance.now() < fitHoldUntil) {
+        if (!fitRetry) fitRetry = setTimeout(function () { fitRetry = 0; fit(); }, 60);
+        return;
+      }
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      if (!force && lastH && Math.abs(h - lastH) < 8) return;
+      if (!lastH || h !== lastH || force) { frameElement.style.height = h + 'px'; lastH = h; }
+    } catch (e) {}
+  }
+  function fit() {
+    if (fitPending) return;
+    fitPending = true;
+    requestAnimationFrame(function () { fitPending = false; fitNow(false); });
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target && e.target.type === 'range') {
+      fitHoldUntil = performance.now() + 220;
+      fit();
+    }
+  }, true);
+  function rafThrottle(fn) {
+    var queued = false, lastArgs = null;
+    return function () {
+      lastArgs = arguments;
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(function () { queued = false; fn.apply(null, lastArgs); });
+    };
+  }
+  function css(v) { return getComputedStyle(root).getPropertyValue(v).trim(); }
+  function cvs(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1);
+    var r = cv.getBoundingClientRect();
+    var w = Math.max(1, r.width), h = Math.max(1, r.height);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+    return { c: c, w: w, h: h };
+  }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function fmt(x, n) { return Number(x).toFixed(n == null ? 2 : n); }
+  var spare = null;
+  function gauss() {
+    if (spare !== null) { var z = spare; spare = null; return z; }
+    var u = 0, v = 0;
+    while (!u) u = Math.random();
+    while (!v) v = Math.random();
+    var m = Math.sqrt(-2 * Math.log(u)), a = 2 * Math.PI * v;
+    spare = m * Math.sin(a);
+    return m * Math.cos(a);
+  }
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function line(c, pts, color, width, dash) {
+    if (!pts.length) return;
+    c.save(); c.strokeStyle = color; c.lineWidth = width || 1.5; c.setLineDash(dash || []);
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.stroke(); c.restore();
+  }
+  function text(c, s, x, y, color, font, align) {
+    c.save(); c.fillStyle = color || css('--muted'); c.font = font || '11px ' + css('--font');
+    c.textAlign = align || 'left'; c.textBaseline = 'middle'; c.fillText(s, x, y); c.restore();
+  }
+  addEventListener('resize', fit);
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(document.body);
+  addEventListener('load', fit);
+  if (document.fonts) document.fonts.ready.then(fit);
+  setTimeout(fit, 60); setTimeout(fit, 400);
+  // --- MathJax (SVG) with per-formula cache + synchronous DOM replacement ---
+  window.MathJax = window.MathJax || { options: { enableMenu: false }, startup: { typeset: false } };
+  var mathEngine = null, mathCache = {}, mathCacheCount = 0, mathDirty = false;
+  var MATH_SKIP = 'mjx-container, .mjx-container, script, style, noscript, textarea, pre, code, option';
+  function mathNode(tex, display) {
+    var key = (display ? 'D:' : 'I:') + tex;
+    var hit = mathCache[key];
+    if (!hit) {
+      hit = MathJax.tex2svg(tex, { display: !!display });
+      if (mathCacheCount > 800) { mathCache = {}; mathCacheCount = 0; }
+      mathCache[key] = hit; mathCacheCount++;
+    }
+    return hit.cloneNode(true);
+  }
+  function replaceMathText(tn) {
+    if (!tn || !tn.parentNode) return false;
+    var s = tn.nodeValue;
+    if (!s || (s.indexOf('\\(') < 0 && s.indexOf('\\[') < 0)) return false;
+    var re = /\\\(([\s\S]+?)\\\)|\\\[([\s\S]+?)\\\]/g;
+    var last = 0, m, frag = document.createDocumentFragment(), changed = false;
+    while ((m = re.exec(s))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+      var tex, display;
+      if (m[1] !== undefined) { tex = m[1]; display = false; } else { tex = m[2]; display = true; }
+      try { frag.appendChild(mathNode(tex.trim(), display)); }
+      catch (e) { frag.appendChild(document.createTextNode(m[0])); }
+      last = re.lastIndex; changed = true;
+    }
+    if (!changed) return false;
+    if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+    tn.parentNode.replaceChild(frag, tn);
+    return true;
+  }
+  function processMath(root) {
+    if (!mathEngine || !root) return false;
+    if (root.nodeType === 3) {
+      var tp = root.parentElement;
+      if (tp && tp.closest && tp.closest(MATH_SKIP)) return false;
+      return replaceMathText(root);
+    }
+    if (root.nodeType !== 1) return false;
+    if (root.closest && root.closest(MATH_SKIP)) return false;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var list = [], n, changed = false;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue;
+      if (v && (v.indexOf('\\(') >= 0 || v.indexOf('\\[') >= 0)) {
+        var pe = n.parentElement;
+        if (!pe || !pe.closest || !pe.closest(MATH_SKIP)) list.push(n);
+      }
+    }
+    for (var i = 0; i < list.length; i++) if (replaceMathText(list[i])) changed = true;
+    return changed;
+  }
+  function scanMutations(muts) {
+    if (!mathEngine) { mathDirty = true; return; }
+    var changed = false;
+    for (var i = 0; i < muts.length; i++) {
+      var m = muts[i];
+      if (m.type === 'childList') {
+        for (var j = 0; j < m.addedNodes.length; j++) {
+          var node = m.addedNodes[j];
+          if (node.nodeType === 1 && (node.nodeName === 'MJX-CONTAINER' || (node.classList && node.classList.contains('mjx-container')))) continue;
+          if (node.isConnected && processMath(node)) changed = true;
+        }
+      } else if (m.type === 'characterData') {
+        var pe = m.target.parentElement;
+        if (pe && !(pe.closest && pe.closest(MATH_SKIP)) && replaceMathText(m.target)) changed = true;
+      }
+    }
+    if (changed) fit();
+  }
+  if (window.MutationObserver) {
+    new MutationObserver(scanMutations).observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  (function loadMathJax() {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-svg.js';
+    sc.async = true;
+    sc.onload = function () {
+      var activate = function () {
+        mathEngine = window.MathJax;
+        processMath(document.body);
+        fit();
+      };
+      if (window.MathJax && MathJax.startup && MathJax.startup.promise) MathJax.startup.promise.then(activate);
+      else activate();
+    };
+    document.head.appendChild(sc);
+  })();
+  return { $: $, $$: $$, css: css, cvs: cvs, clamp: clamp, fmt: fmt, gauss: gauss, rng: rng, line: line, text: text, fit: fit, raf: rafThrottle };
+})();
+
+</script>
+<script>
+
+(function () {
+  var $ = D.$, $$ = D.$$;
+  var bits = '10110011';
+  var GENS = [
+    { name: 'G₀', oct: '133₈', bin: '1011011', taps: [0, 1, 0, 1, 1, 0, 1, 1] }, // ignore first placeholder? build properly below
+  ];
+  // taps order: [u_t, D1, D2, D3, D4, D5, D6]
+  var POLYS = [
+    { name: 'G_0', oct: '133_8', bin: '1011011', coeff: [1, 0, 1, 1, 0, 1, 1] },
+    { name: 'G_1', oct: '171_8', bin: '1111001', coeff: [1, 1, 1, 1, 0, 0, 1] },
+    { name: 'G_2', oct: '165_8', bin: '1110101', coeff: [1, 1, 1, 0, 1, 0, 1] }
+  ];
+  var initReg = [], idx = 0, timer = 0;
+
+  function parseBits() {
+    var v = $('#txtBits').value.replace(/[^01]/g, '').slice(0, 12);
+    if (v.length < 6) v = v.padStart(6, '0');
+    bits = v; $('#txtBits').value = bits;
+  }
+  function initState() {
+    var L = bits.length;
+    initReg = [];
+    for (var j = 1; j <= 6; j++) initReg.push(+bits[L - j]); // D_j = bit L-j (D1 = last bit)
+    idx = 0; stopPlay();
+  }
+  function computeHistory() {
+    // history[0..idx-1]: {bit, regBefore, win, out, regAfter}
+    var reg = initReg.slice(), hist = [];
+    for (var k = 0; k < idx; k++) {
+      var b = +bits[k];
+      var before = reg.slice();
+      var win = [b].concat(before);
+      var out = POLYS.map(function (p) {
+        var x = 0; for (var j = 0; j < 7; j++) if (p.coeff[j]) x ^= win[j];
+        return x;
+      });
+      var after = [b].concat(before.slice(0, 5));
+      hist.push({ bit: b, regBefore: before, win: win, out: out, regAfter: after });
+      reg = after;
+    }
+    return { reg: reg, hist: hist };
+  }
+  function stateStr(reg) { return reg.join(''); }
+  function nextState(reg, u) { return stateStr([u].concat(reg.slice(0, 5))); }
+  function outOf(win) {
+    return POLYS.map(function (p) {
+      var x = 0; for (var j = 0; j < 7; j++) if (p.coeff[j]) x ^= win[j];
+      return x;
+    });
+  }
+
+  function renderPolyTable() {
+    var html = '<tr><th>多项式</th><th>八进制</th><th>二进制抽头</th><th>连接的级</th></tr>';
+    var stages = ['u_t', 'D_1', 'D_2', 'D_3', 'D_4', 'D_5', 'D_6'];
+    POLYS.forEach(function (p, pi) {
+      var conn = p.coeff.map(function (c, i) { return c ? stages[i] : null; }).filter(Boolean).join(' + ');
+      html += '<tr><td><b>\\(G_' + pi + '\\)</b></td><td class="mono">\\(' + p.oct + '\\)</td><td class="mono">\\(' + p.bin + '\\)</td><td class="mono" style="font-size:11px">\\(' + conn + '\\)</td></tr>';
+    });
+    $('#polyTbl').innerHTML = html;
+  }
+
+  function render() {
+    var R = computeHistory();
+    var reg = R.reg, hist = R.hist;
+    var last = idx > 0 ? hist[idx - 1] : null;
+    var upcomingBit = idx < bits.length ? +bits[idx] : null;
+    // window to display:
+    var win, winOut;
+    if (last) { win = last.win; winOut = last.out; }
+    else { win = [upcomingBit == null ? 0 : upcomingBit].concat(initReg); winOut = null; }
+    // labels and values
+    var labels = ['\\(u_t\\)', '\\(D_1\\)', '\\(D_2\\)', '\\(D_3\\)', '\\(D_4\\)', '\\(D_5\\)', '\\(D_6\\)'];
+    var wr = '';
+    win.forEach(function (v, i) {
+      wr += '<div class="reg-cell' + (i === 0 ? ' input' : '') + '"><div class="lbl">' + labels[i] + '</div><div class="bit">' + (i === 0 && idx === 0 ? '·' : v) + '</div></div>';
+    });
+    $('#winRow').innerHTML = wr;
+    // generator rows
+    var gr = '';
+    POLYS.forEach(function (p, pi) {
+      gr += '<div class="gen-row"><div class="glbl">\\(G_' + pi + ' = ' + p.oct + '\\)<small>\\( ' + p.bin + '\\)</small></div>';
+      for (var j = 0; j < 7; j++) {
+        var on = p.coeff[j] === 1;
+        var bitOn = on && win[j] === 1;
+        gr += '<div class="tap' + (on ? ' on' : '') + (bitOn ? ' one' : '') + '">' + (on ? '1' : '0') + '<span style="opacity:.65;margin-left:3px">×' + win[j] + '</span></div>';
+      }
+      var ov = winOut ? winOut[pi] : '?';
+      gr += '<div class="out-bit' + (winOut ? ' set' : '') + '">' + ov + '</div></div>';
+    });
+    $('#genRows').innerHTML = gr;
+    $('#outLine').innerHTML = winOut
+      ? '<span>异或结果 (\\(G_0, G_1, G_2\\)):</span><span class="obits">' + winOut.join(' ') + '</span><span class="muted">→ 这 1 个输入比特产生 3 个输出比特</span>'
+      : '<span class="muted">点击 "下一步" 输入第 1 个比特, 计算三个生成多项式的抽头异或.</span>';
+
+    // step info
+    var curState = stateStr(reg);
+    $('#stepPill').textContent = '已输入 ' + idx + ' / ' + bits.length + ' 比特';
+    var info = '<div class="row"><span>输入比特流</span><b>' + bits + '</b></div>' +
+      '<div class="row"><span>截尾初始状态 \\((D_1,\\dots,D_6)\\)</span><b>' + stateStr(initReg) + '</b></div>' +
+      '<div class="row"><span>当前寄存器状态</span><b>' + curState + '</b></div>' +
+      '<div class="row"><span>已输出比特数</span><b>' + (idx * 3) + ' (码率 \\(1/3\\))</b></div>';
+    if (idx === bits.length) {
+      var closed = curState === stateStr(initReg);
+      info += '<div class="row"><span>截尾闭合检查</span>' + (closed ? '<span class="pill ok">结束状态 = 初始状态 ✓</span>' : '<span class="pill bad">未闭合</span>') + '</div>';
+    }
+    $('#stepInfo').innerHTML = info;
+
+    // trellis box: outgoing transitions from current state (or last processed state before)
+    var fromState = last ? last.regBefore : initReg;
+    var stStr = stateStr(fromState);
+    var t0 = nextState(fromState, 0), o0 = outOf([0].concat(fromState));
+    var t1 = nextState(fromState, 1), o1 = outOf([1].concat(fromState));
+    var trellisHtml = '<b>网格图的一步 (当前状态 \\(' + stStr + '\\))</b><br>' +
+      '输入 0 → 下一状态 \\(' + t0 + '\\), 输出 \\(' + o0.join('') + '\\)<br>' +
+      '输入 1 → 下一状态 \\(' + t1 + '\\), 输出 \\(' + o1.join('') + '\\)';
+    if (last) trellisHtml += '<br><span class="muted">实际输入 ' + last.bit + ': 走 ' + (last.bit ? t1 : t0) + ' 分支, 输出 ' + last.out.join('') + '.</span>';
+    $('#trellisBox').innerHTML = trellisHtml;
+
+    // output stream chips
+    var os = '';
+    hist.forEach(function (h, k) {
+      os += '<span class="oblock' + (k === idx - 1 ? ' cur' : '') + '">' + h.out.map(function (b) { return '<span>' + b + '</span>'; }).join('') + '</span>';
+    });
+    if (!hist.length) os = '<span class="faint" style="font-size:12px">尚无输出</span>';
+    $('#outStream').innerHTML = os;
+
+    // history table
+    var th = '<tr><th>\\(t\\)</th><th>输入</th><th>移位前状态 \\(D_1,\\dots,D_6\\)</th><th>输出 \\(G_0 G_1 G_2\\)</th><th>移位后状态</th></tr>';
+    hist.forEach(function (h, k) {
+      var hl = k === idx - 1 ? ' style="background:var(--hl);font-weight:600"' : '';
+      th += '<tr' + hl + '><td>' + (k + 1) + '</td><td>' + h.bit + '</td><td class="mono">' + stateStr(h.regBefore) + '</td><td class="mono">' + h.out.join('') + '</td><td class="mono">' + stateStr(h.regAfter) + '</td></tr>';
+    });
+    if (!hist.length) th += '<tr><td colspan="5" class="faint">暂无记录</td></tr>';
+    $('#histTbl').innerHTML = th;
+
+    // narration
+    var narrTitle, narrText, narrKey;
+    if (idx === 0) {
+      narrTitle = '截尾初始化: 寄存器不置 0';
+      narrText = '普通卷积码在信息比特后要追加 6 个零尾比特, 对 BCH/PDCCH 这类短块会浪费速率. <b>截尾卷积编码 (TBCC)</b> 直接把输入比特流的最后 6 位放入寄存器作为初始状态: \\(D_1\\) = 最后一位, \\(D_2\\) = 倒数第二位, …, \\(D_6\\) = 倒数第六位. 当前输入流 \\(' + bits + '\\), 初始寄存器状态 \\(' + stateStr(initReg) + '\\).';
+      narrKey = '约束长度 \\(L=7\\) → 6 级寄存器; 截尾 = 初始状态取输入末尾 6 位; 码率 \\(1/3\\).';
+    } else if (idx < bits.length) {
+      narrTitle = '输入第 ' + idx + ' 个比特: ' + last.bit;
+      narrText = '移位窗口 \\([' + last.win.join('') + ']\\) (当前输入 + \\(D_1,\\dots,D_6\\)). 三个生成多项式按各自抽头做模 2 加(异或): \\(G_0\\) 输出 <b>' + last.out[0] + '</b>, \\(G_1\\) 输出 <b>' + last.out[1] + '</b>, \\(G_2\\) 输出 <b>' + last.out[2] + '</b>. 随后寄存器右移: 新状态 \\(' + stateStr(last.regAfter) + '\\) (新输入进入 \\(D_1\\), 旧值依次后移).';
+      narrKey = '每个输入比特影响 7 个连续位置的输出 → 卷积码具有记忆性, 可用网格图/Viterbi 译码.';
+    } else {
+      var closed = stateStr(R.reg) === stateStr(initReg);
+      narrTitle = '编码完成: ' + bits.length + ' 比特 → ' + (bits.length * 3) + ' 比特';
+      narrText = (closed
+        ? '所有输入比特处理完毕后, 寄存器最终状态 \\(' + stateStr(R.reg) + '\\) 恰好回到初始状态 \\(' + stateStr(initReg) + '\\) —— 这就是 "截尾" 的含义. 因此不需要附加尾比特, Viterbi 译码时只需约束起止状态相同.'
+        : '最终状态与初始状态不同, 请检查输入.') +
+        ' 总输出序列为每步 3 比特拼接: <code>' + hist.map(function (h) { return h.out.join(''); }).join(' ') + '</code>.';
+      narrKey = 'TBCC 用于 BCH 和 PDCCH/PCFICH/PHICH 等短控制块; 码率 \\(1/3\\), 约束长度 7, 译码复杂度远低于 Turbo 码.';
+    }
+    $('#narr').innerHTML = '<div class="meta"><span>LTE 截尾卷积编码</span><span class="badge">第 ' + idx + ' / ' + bits.length + ' 步</span></div>' +
+      '<h2>' + narrTitle + '</h2><p>' + narrText + '</p><div class="key"><b>要点</b>' + narrKey + '</div>';
+    renderCtl();
+    D.fit();
+  }
+  function renderCtl() {
+    var ctl = $('#ctl');
+    ctl.innerHTML = '<button class="btn" data-a="prev">‹ 上一步</button>' +
+      '<button class="btn pri" data-a="next">下一步 ›</button>' +
+      '<button class="btn" data-a="play">' + (timer ? '❚❚ 暂停' : '▶ 自动播放') + '</button>' +
+      '<button class="btn" data-a="reset">↺ 重置</button>' +
+      '<span class="hint">输入 ' + idx + ' / ' + bits.length + ' 比特</span>';
+    ctl.querySelector('[data-a="prev"]').disabled = idx === 0;
+    ctl.querySelector('[data-a="next"]').disabled = idx === bits.length;
+  }
+  function stopPlay() { if (timer) { clearInterval(timer); timer = 0; } }
+  function togglePlay() {
+    if (timer) { stopPlay(); renderCtl(); return; }
+    if (idx >= bits.length) { idx = 0; render(); }
+    timer = setInterval(function () {
+      if (idx >= bits.length) { stopPlay(); renderCtl(); return; }
+      idx++; render();
+    }, 1100);
+    renderCtl();
+  }
+  function applyBits() {
+    parseBits(); initState(); render();
+  }
+
+  $('#btnApply').onclick = applyBits;
+  $('#txtBits').addEventListener('keydown', function (e) { if (e.key === 'Enter') applyBits(); });
+  $('#ctl').onclick = function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.dataset.a;
+    stopPlay();
+    if (a === 'prev') idx = Math.max(0, idx - 1);
+    else if (a === 'next') idx = Math.min(bits.length, idx + 1);
+    else if (a === 'reset') idx = 0;
+    else if (a === 'play') { togglePlay(); return; }
+    render();
+  };
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.target.tagName === 'INPUT') return;
+    stopPlay();
+    idx = D.clamp(idx + (e.key === 'ArrowRight' ? 1 : -1), 0, bits.length);
+    render();
+  });
+
+  parseBits(); renderPolyTable(); initState(); render();
+})();
+
+</script>
+</body>
+</html>
